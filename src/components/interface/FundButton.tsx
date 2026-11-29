@@ -1,5 +1,6 @@
 import { Button, createStyles } from "@mantine/core";
 import { useState } from "react";
+import { FRIENDBOT_URL } from "../../utils/constants";
 
 const useStyles = createStyles((theme) => ({
   fundButton: {
@@ -36,7 +37,7 @@ export function FundButton({ address, handleFunded }: FundButtonProps) {
       disabled={funding}
       onClick={async () => {
         setFunding(true);
-        await fetch(`https://friendbot-futurenet.stellar.org/?addr=${address}`);
+        await fetch(`${FRIENDBOT_URL}?addr=${address}`);
         setTimeout(handleFunded, 2000);
       }}
     >

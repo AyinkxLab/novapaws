@@ -51,10 +51,24 @@ Each state change takes a nonce and a `Signature`, which the contract verifies b
 
 ```bash
 npm install
+cp .env.example .env # then edit the values
 npm run dev          # http://localhost:5173
 npm run typecheck    # tsc --noEmit
 npm run build        # production bundle in dist/
 ```
+
+### Configuration
+
+The front end has no built-in contract or network defaults: it reads everything from Vite environment variables and throws a startup error naming any variable that is missing. Copy `.env.example` to `.env` and set:
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_CONTRACT_ID` | Hex id of the deployed NFT contract |
+| `VITE_RPC_URL` | Soroban RPC endpoint (HTTP is only allowed for `http://localhost`) |
+| `VITE_NETWORK_PASSPHRASE` | Stellar network passphrase the contract lives on |
+| `VITE_FRIENDBOT_URL` | Friendbot base URL, called as `<url>?addr=<address>` |
+
+`.env.example` contains the Futurenet values the app was originally developed against.
 
 The contract needs a Rust toolchain from the soroban-sdk 0.4.3 era (Rust 1.70 is what CI uses):
 
