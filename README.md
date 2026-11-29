@@ -4,7 +4,7 @@ Generative dog NFTs on Stellar, minted by a Soroban smart contract and browsed i
 
 The contract is a small non-fungible token: an administrator mints tokens to an address, holders transfer or approve them, and every token gets a URI picked from a fixed set of dog portraits at mint time. The front end connects to Freighter, shows the token carousel, and drives the wallet flow.
 
-> **Status:** the contract is on a current Soroban SDK and builds against the modern `Address` / `require_auth` API, so it can be deployed to testnet. No live deployment is recorded in this repository yet — set `VITE_CONTRACT_ID` after you deploy.
+> **Status:** deployed on Stellar testnet at `CCL7HNJKC74PIMDTOP3THTA3DNPQLYTSQUJKJZ3IRR7TEAYGKFAH5E5O` and served at <https://ayinkxlab.github.io/novapaws/>. The contract runs on `soroban-sdk` 22 and the modern `Address` / `require_auth` API; `scripts/deploy-testnet.mjs` redeploys it from source.
 
 ## Layout
 
@@ -24,27 +24,27 @@ rpc.sh                local Stellar quickstart node for contract development
 
 ## Stack
 
-| Layer | Choice |
-| --- | --- |
-| Contract | Rust, `soroban-sdk` 22 |
-| Front end | React 18, Vite 6, Mantine 5, TypeScript |
+| Layer        | Choice                                              |
+| ------------ | --------------------------------------------------- |
+| Contract     | Rust, `soroban-sdk` 22                              |
+| Front end    | React 18, Vite 6, Mantine 5, TypeScript             |
 | Chain access | `@stellar/stellar-sdk` 17, `@stellar/freighter-api` |
 
 ## Contract interface
 
-| Function | Purpose |
-| --- | --- |
-| `initialize(admin, name, symbol)` | One-time setup; panics if already initialised |
-| `admin()` / `set_admin(new_admin)` | Read or hand over the administrator role |
-| `mint(to, id)` | Admin mints a specific id |
-| `mint_next(to)` | Mints the next unused id, once per address |
-| `xfer(from, to, id)` | Transfer an owned token |
-| `xfer_from(spender, from, to, id)` | Transfer using an approval |
-| `appr(owner, operator, id)` | Approve one operator for one token |
-| `appr_all(owner, operator, approved)` | Approve or revoke an operator for every token |
-| `burn(id)` | Admin burns a token |
-| `owner(id)` / `balance(address)` / `total_supply()` | Reads |
-| `token_uri(id)` / `name()` / `symbol()` | Metadata |
+| Function                                            | Purpose                                       |
+| --------------------------------------------------- | --------------------------------------------- |
+| `initialize(admin, name, symbol)`                   | One-time setup; panics if already initialised |
+| `admin()` / `set_admin(new_admin)`                  | Read or hand over the administrator role      |
+| `mint(to, id)`                                      | Admin mints a specific id                     |
+| `mint_next(to)`                                     | Mints the next unused id, once per address    |
+| `xfer(from, to, id)`                                | Transfer an owned token                       |
+| `xfer_from(spender, from, to, id)`                  | Transfer using an approval                    |
+| `appr(owner, operator, id)`                         | Approve one operator for one token            |
+| `appr_all(owner, operator, approved)`               | Approve or revoke an operator for every token |
+| `burn(id)`                                          | Admin burns a token                           |
+| `owner(id)` / `balance(address)` / `total_supply()` | Reads                                         |
+| `token_uri(id)` / `name()` / `symbol()`             | Metadata                                      |
 
 Authorisation uses the contract host (`Address::require_auth`), so there is no nonce or signature argument to build by hand. Token ids are `u32`, and `owner` returns an `Option` so a burned or unminted id reads as empty.
 
@@ -85,6 +85,12 @@ stellar contract deploy \
   --wasm target/wasm32-unknown-unknown/release/novapaws.wasm \
   --source <your-key> \
   --network testnet
+```
+
+Or use the script, which needs nothing but Node: it funds a throwaway testnet key with friendbot, uploads the wasm, creates the instance, calls `initialize`, and writes the contract id to `.env.local`. Set `NOVAPAWS_SECRET` to deploy with an existing key (`S...`).
+
+```bash
+node scripts/deploy-testnet.mjs
 ```
 
 `rpc.sh` starts a local quickstart node on port 8000 if you would rather deploy against a private network.
