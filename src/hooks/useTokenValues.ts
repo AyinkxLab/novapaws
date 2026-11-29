@@ -134,6 +134,8 @@ export function useTokenValues({
     }
 
     getAllTokens();
+    // The remaining inputs are stable for a connected wallet; refetching on address is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
   return { data, loading, error };

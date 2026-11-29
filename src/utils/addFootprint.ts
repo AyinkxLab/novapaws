@@ -24,7 +24,7 @@ export function addFootprint(
     minAccountSequenceLedgerGap: raw.minAccountSequenceLedgerGap,
     extraSigners: raw.extraSigners,
   });
-  for (let rawOp of raw.operations) {
+  for (const rawOp of raw.operations) {
     if ("function" in rawOp) {
       txn.addOperation(
         Operation.invokeHostFunction({

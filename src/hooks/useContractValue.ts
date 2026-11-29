@@ -45,9 +45,9 @@ export function useContractValue({
 
       try {
         account = await server.getAccount(address);
-      } catch (error: any) {
+      } catch {
         setLoading(false);
-        setError(error ? new Error("Account missing.") : error);
+        setError(new Error("Account missing."));
       }
 
       if (!account) {
@@ -77,6 +77,8 @@ export function useContractValue({
     }
 
     getContractValue();
+    // The remaining inputs are recreated by callers on every render; refetching on address is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
   return { data, loading, error };

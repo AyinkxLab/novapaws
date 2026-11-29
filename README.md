@@ -53,6 +53,8 @@ Each state change takes a nonce and a `Signature`, which the contract verifies b
 npm install
 npm run dev          # http://localhost:5173
 npm run typecheck    # tsc --noEmit
+npm run lint         # ESLint
+npm run format:check # Prettier check for src/**/*.{ts,tsx}
 npm run build        # production bundle in dist/
 ```
 
@@ -70,7 +72,9 @@ cargo build --target wasm32-unknown-unknown --release
 
 ## Checks in CI
 
-Every push and pull request runs three jobs: TypeScript type check plus production build, the contract's format check, clippy, tests and wasm build, and a gitleaks secret scan.
+Every push and pull request runs three jobs: TypeScript type check, ESLint, Prettier and production build, the contract's format check, clippy, tests and wasm build, and a gitleaks secret scan.
+
+`format:check` covers `src/**/*.{ts,tsx}`, the source files kept in Prettier's style; `npm run format` rewrites them.
 
 ## Contributing
 
