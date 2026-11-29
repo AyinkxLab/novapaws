@@ -41,11 +41,11 @@ export function MainPage() {
     return <FundPage address={address} handleFunded={handleFunded} />;
   }
 
-  if (!minted && balance.data && scValToBigNumber(balance.data).equals(0)) {
+  if (!minted && balance.data && scValToBigNumber(balance.data).isEqualTo(0)) {
     return <BeforeMintPage handleMinted={handleMinted} />;
   }
 
-  if (minted || scValToBigNumber(balance.data).greaterThan(0))
+  if (minted || scValToBigNumber(balance.data).isGreaterThan(0))
     return <AfterMintPage />;
 
   return <BeforeMintPage handleMinted={handleMinted} />;

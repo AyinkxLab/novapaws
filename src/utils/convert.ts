@@ -68,7 +68,7 @@ function bigNumberFromBytes(
     b <<= BigInt(8);
     b |= BigInt(byte);
   }
-  return new BigNumber(b.toString()).mul(sign);
+  return new BigNumber(b.toString()).multipliedBy(sign);
 }
 
 export function bigNumberToI128(value: BigNumber): xdr.ScVal {
