@@ -12,11 +12,3 @@ pub fn read_administrator(env: &Env) -> Address {
 pub fn write_administrator(env: &Env, admin: &Address) {
     env.storage().instance().set(&DataKey::Admin, admin);
 }
-
-/// Panics unless `caller` is the stored administrator.
-pub fn check_admin(env: &Env, caller: &Address) {
-    let admin = read_administrator(env);
-    if caller != &admin {
-        panic!("not authorized by admin");
-    }
-}

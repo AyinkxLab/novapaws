@@ -49,7 +49,7 @@ fn mint_sets_owner_balance_and_uri() {
     assert_eq!(client.owner(&7), Some(holder.clone()));
     assert_eq!(client.balance(&holder), 1);
     assert_eq!(client.total_supply(), 1);
-    assert!(client.token_uri(&7).len() > 0);
+    assert!(!client.token_uri(&7).is_empty());
 }
 
 #[test]

@@ -1,10 +1,10 @@
-use crate::admin::{check_admin, has_administrator, read_administrator, write_administrator};
+use crate::admin::{has_administrator, read_administrator, write_administrator};
 use crate::approval::{
     read_approval, read_approval_all, remove_approval, write_approval, write_approval_all,
 };
 use crate::balance::{
-    check_minted, increment_supply, read_balance, read_minted, read_supply, write_balance,
-    write_minted, WriteType,
+    check_minted, increment_supply, read_balance, read_supply, write_balance, write_minted,
+    WriteType,
 };
 use crate::event;
 use crate::metadata::{
