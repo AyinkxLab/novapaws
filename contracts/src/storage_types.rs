@@ -24,7 +24,7 @@ pub enum DataKey {
     Admin,
     Name,
     Symbol,
-    URI(i128),
+    Uri(i128),
     Approval(ApprovalKey),
     Owner(i128),
     Supply,

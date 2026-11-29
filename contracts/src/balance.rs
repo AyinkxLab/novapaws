@@ -30,7 +30,7 @@ pub fn read_supply(env: &Env) -> i128 {
 
 pub fn increment_supply(env: &Env) {
     let key = DataKey::Supply;
-    env.storage().set(key, read_supply(&env) + 1);
+    env.storage().set(key, read_supply(env) + 1);
 }
 
 pub fn read_minted(env: &Env, owner: Identifier) -> bool {
@@ -47,5 +47,5 @@ pub fn write_minted(env: &Env, owner: Identifier) {
 }
 
 pub fn check_minted(env: &Env, owner: Identifier) {
-    assert!(!read_minted(&env, owner), "already minted");
+    assert!(!read_minted(env, owner), "already minted");
 }

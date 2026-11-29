@@ -22,18 +22,18 @@ pub fn write_symbol(env: &Env, symbol: Bytes) {
 }
 
 pub fn read_token_uri(env: &Env, id: i128) -> Bytes {
-    let key = DataKey::URI(id);
+    let key = DataKey::Uri(id);
     env.storage().get_unchecked(key).unwrap()
 }
 
 pub fn write_token_uri(env: &Env, id: i128, uri: Bytes) {
-    let key = DataKey::URI(id);
+    let key = DataKey::Uri(id);
     env.storage().set(key, uri)
 }
 
 pub fn get_rand_uri(env: &Env) -> Bytes {
     to_bytes(
-        &env,
+        env,
         match env.ledger().timestamp() % 9 {
             0 => NftURIs::Bacon.value(),
             1 => NftURIs::Bailey.value(),
@@ -50,5 +50,5 @@ pub fn get_rand_uri(env: &Env) -> Bytes {
 }
 
 pub fn to_bytes(env: &Env, value: &str) -> Bytes {
-    Bytes::from_slice(&env, value.as_bytes())
+    Bytes::from_slice(env, value.as_bytes())
 }

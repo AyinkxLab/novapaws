@@ -10,7 +10,7 @@ pub fn read_owner(env: &Env, id: i128) -> Identifier {
     let key = DataKey::Owner(id);
     match env.storage().get(key) {
         Some(balance) => balance.unwrap(),
-        None => zero_address(&env),
+        None => zero_address(env),
     }
 }
 

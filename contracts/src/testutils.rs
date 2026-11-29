@@ -64,7 +64,7 @@ impl Token {
     }
 
     pub fn is_appr(&self, owner: &Identifier, operator: &Identifier) -> bool {
-        NonFungibleTokenClient::new(&self.env, &self.contract_id).is_appr(&owner, &operator)
+        NonFungibleTokenClient::new(&self.env, &self.contract_id).is_appr(owner, operator)
     }
 
     pub fn appr(&self, owner: &Keypair, operator: &Identifier, id: &i128) {
@@ -142,7 +142,7 @@ impl Token {
         });
 
         NonFungibleTokenClient::new(&self.env, &self.contract_id)
-            .xfer_from(&auth, &from, &to, &nonce, id);
+            .xfer_from(&auth, from, to, &nonce, id);
     }
 
     pub fn mint(&self, admin: &Keypair, to: &Identifier, id: &i128) {

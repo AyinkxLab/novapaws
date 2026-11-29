@@ -9,7 +9,7 @@ pub fn read_approval(env: &Env, id: i128) -> Identifier {
     if let Some(approval) = env.storage().get(key) {
         approval.unwrap()
     } else {
-        zero_address(&env)
+        zero_address(env)
     }
 }
 

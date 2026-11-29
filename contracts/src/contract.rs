@@ -22,14 +22,11 @@ fn read_nonce(env: &Env, id: &Identifier) -> i128 {
 }
 
 fn verify_and_consume_nonce(env: &Env, auth: &Signature, expected_nonce: i128) {
-    match auth {
-        Signature::Invoker => {
-            if expected_nonce != 0 {
-                panic!("nonce should be zero for Invoker")
-            }
-            return;
+    if let Signature::Invoker = auth {
+        if expected_nonce != 0 {
+            panic!("nonce should be zero for Invoker")
         }
-        _ => {}
+        return;
     }
 
     let id = auth.identifier(env);
