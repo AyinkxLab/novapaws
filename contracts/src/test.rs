@@ -1,4 +1,7 @@
 #![cfg(test)]
+extern crate std;
+
+use crate::contract::MAX_SUPPLY;
 use crate::interface::NftURIs;
 use crate::metadata::to_bytes;
 use crate::owner::zero_address;
@@ -80,6 +83,40 @@ fn test_mint_next_twice() {
 
     token.mint_next(&user1);
     token.mint_next(&user1);
+}
+
+#[test]
+fn test_mint_next_respects_max_supply() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+
+    token.initialize(&admin_id);
+
+    // Filling the cap would otherwise hit the default CPU limit.
+    let mut budget = env.budget();
+    budget.reset();
+
+    let mut last = env.accounts().generate();
+    for _ in 0..MAX_SUPPLY {
+        last = env.accounts().generate();
+        token.mint_next(&last);
+    }
+    // The last allowed mint succeeded and produced id MAX_SUPPLY.
+    assert_eq!(token.owner(&MAX_SUPPLY), (&last).into());
+
+    let extra = env.accounts().generate();
+    let rejected =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| token.mint_next(&extra)));
+    assert!(rejected.is_err());
+
+    let recipient = generate_keypair();
+    let recipient_id = to_ed25519(&env, &recipient);
+    let mint_rejected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        token.mint(&admin, &recipient_id, &(MAX_SUPPLY + 1));
+    }));
+    assert!(mint_rejected.is_err());
 }
 
 #[test]

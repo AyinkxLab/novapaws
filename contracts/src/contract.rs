@@ -14,6 +14,8 @@ use soroban_auth::verify;
 use soroban_auth::{Identifier, Signature};
 use soroban_sdk::{contractimpl, symbol, Bytes, Env};
 
+pub const MAX_SUPPLY: i128 = 100;
+
 pub struct NonFungibleToken;
 
 fn read_nonce(env: &Env, id: &Identifier) -> i128 {
@@ -156,6 +158,7 @@ impl NonFungibleTokenTrait for NonFungibleToken {
 
     fn mint(env: Env, admin: Signature, nonce: i128, to: Identifier, id: i128) {
         check_admin(&env, &admin);
+        assert!(read_supply(&env) < MAX_SUPPLY, "max supply reached");
         verify_and_consume_nonce(&env, &admin, nonce);
 
         write_balance(&env, to.clone(), WriteType::Add);
@@ -171,6 +174,7 @@ impl NonFungibleTokenTrait for NonFungibleToken {
 
     fn mint_next(env: Env) {
         let to = Identifier::from(env.invoker());
+        assert!(read_supply(&env) < MAX_SUPPLY, "max supply reached");
         check_minted(&env, to.clone());
         write_minted(&env, to.clone());
 
