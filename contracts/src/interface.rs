@@ -97,6 +97,8 @@ pub trait NonFungibleTokenTrait {
     );
 
     /// If "admin" is the administrator, mint token "id" to "to".
+    /// Panics once MAX_SUPPLY tokens have been minted; "mint" is admin-only but
+    /// still capped.
     /// Emit event with topics = ["mint", to: Identifier], data = [id: i128]
     fn mint(
         env: soroban_sdk::Env,
@@ -107,6 +109,7 @@ pub trait NonFungibleTokenTrait {
     );
 
     /// Mint the next token to "to" for demonstration.
+    /// Panics once MAX_SUPPLY tokens have been minted.
     /// Emit event with topics = ["mint", to: Identifier], data = [id: i128]
     fn mint_next(env: soroban_sdk::Env);
 
