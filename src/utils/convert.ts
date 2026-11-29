@@ -17,7 +17,7 @@ export function scValToBigNumber(scval: xdr.ScVal | undefined): BigNumber {
       return new BigNumber(scval.i32());
     }
     case xdr.ScValType.scvObject(): {
-      let obj = scval.obj()!;
+      const obj = scval.obj()!;
       switch (obj.switch()) {
         case xdr.ScObjectType.scoU64(): {
           const { high, low } = obj.u64();
@@ -64,7 +64,7 @@ function bigNumberFromBytes(
     bytes[0] &= 0x7f;
   }
   let b = BigInt(0);
-  for (let byte of bytes) {
+  for (const byte of bytes) {
     b <<= BigInt(8);
     b |= BigInt(byte);
   }
@@ -84,7 +84,7 @@ export function bigNumberToI128(value: BigNumber): xdr.ScVal {
   }
 
   // left-pad with zeros up to 16 bytes
-  let padded = Buffer.alloc(16);
+  const padded = Buffer.alloc(16);
   buf.copy(padded, padded.length - buf.length);
 
   if (value.isNegative()) {
@@ -107,16 +107,16 @@ export function bigNumberToI128(value: BigNumber): xdr.ScVal {
 }
 
 function bigintToBuf(bn: bigint): Buffer {
-  var hex = BigInt(bn).toString(16).replace(/^-/, "");
+  let hex = BigInt(bn).toString(16).replace(/^-/, "");
   if (hex.length % 2) {
     hex = "0" + hex;
   }
 
-  var len = hex.length / 2;
-  var u8 = new Uint8Array(len);
+  const len = hex.length / 2;
+  const u8 = new Uint8Array(len);
 
-  var i = 0;
-  var j = 0;
+  let i = 0;
+  let j = 0;
   while (i < len) {
     u8[i] = parseInt(hex.slice(j, j + 2), 16);
     i += 1;

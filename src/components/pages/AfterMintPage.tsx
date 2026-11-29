@@ -23,12 +23,10 @@ export function AfterMintPage() {
 
   const { address, networkDetails, server } = useWalletContext();
 
-  if (!address) return null;
-
   const [savedToken, setSavedToken] = useLocalStorage<
     TokenValuesType | undefined
   >({
-    key: address,
+    key: address || "saved-token",
     defaultValue: undefined,
   });
 
@@ -38,6 +36,8 @@ export function AfterMintPage() {
     server,
     networkPassphrase: networkDetails?.networkPassphrase,
   });
+
+  if (!address) return null;
 
   if (!savedToken && loading) return <h1>Loading your token...</h1>;
 
@@ -49,7 +49,7 @@ export function AfterMintPage() {
     data?.forEach((token) => {
       if (token.owner === address) {
         userToken = token;
-        savedToken || setSavedToken(token);
+        if (!savedToken) setSavedToken(token);
       }
     });
   }
