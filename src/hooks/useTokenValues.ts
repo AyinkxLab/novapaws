@@ -34,6 +34,13 @@ export type UseTokenValuesType = {
   error?: Error;
 };
 
+type AccountSnapshot = Awaited<ReturnType<Server["getAccount"]>>;
+
+// The app advertises nine dogs, so the scan is capped instead of probing ids
+// until a call fails.
+const MAX_TOKENS = 9;
+const TOKEN_BATCH_SIZE = 3;
+
 const getNameFromUri = (uri: string) => {
   const name = uri.replace("images/", "").replace(".png", "");
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -53,12 +60,10 @@ export function useTokenValues({
     const contract = new Contract(contractId);
 
     async function getTokenData(
-      tokenId: number
+      tokenId: number,
+      account: AccountSnapshot,
+      rpc: Server
     ): Promise<TokenValuesType | Error> {
-      if (!address || !contractId || !server)
-        return new Error("Invalid configuration.");
-
-      const account = await server.getAccount(address);
       let tx = new TransactionBuilder(
         new Account(account.id, account.sequence),
         {
@@ -72,7 +77,7 @@ export function useTokenValues({
         .setTimeout(TimeoutInfinite)
         .build();
 
-      const uriResponse = await server.simulateTransaction(tx);
+      const uriResponse = await rpc.simulateTransaction(tx);
 
       if (!uriResponse.results || uriResponse.results.length !== 1) {
         return new Error("Failed to get URI data.");
@@ -96,7 +101,7 @@ export function useTokenValues({
         .setTimeout(TimeoutInfinite)
         .build();
 
-      const ownerResponse = await server.simulateTransaction(tx);
+      const ownerResponse = await rpc.simulateTransaction(tx);
 
       if (!ownerResponse.results || ownerResponse.results.length !== 1) {
         return new Error("Failed to get owner data.");
@@ -114,23 +119,67 @@ export function useTokenValues({
     }
 
     async function getAllTokens() {
-      let results = new Array<TokenValuesType>();
-
-      for (let i = 1; ; ++i) {
-        const result = await getTokenData(i);
-        if (result instanceof Error) {
-          if (i === 1) {
-            setError(new Error("Could not retrieve token data."));
-          }
-
-          break;
-        }
-
-        results = results.concat(result);
+      if (!address || !contractId || !server) {
+        setLoading(false);
+        return;
       }
 
-      setData(results);
-      setLoading(false);
+      const results: TokenValuesType[] = [];
+
+      try {
+        // One account snapshot per refresh instead of one per token.
+        const account = await server.getAccount(address);
+
+        tokenScan: for (
+          let start = 1;
+          start <= MAX_TOKENS;
+          start += TOKEN_BATCH_SIZE
+        ) {
+          const ids: number[] = [];
+          for (
+            let id = start;
+            id < start + TOKEN_BATCH_SIZE && id <= MAX_TOKENS;
+            id++
+          ) {
+            ids.push(id);
+          }
+
+          const batch = await Promise.all(
+            ids.map(async (id) => {
+              try {
+                return await getTokenData(id, account, server);
+              } catch (error) {
+                return error instanceof Error
+                  ? error
+                  : new Error("Could not retrieve token data.");
+              }
+            })
+          );
+
+          for (const result of batch) {
+            if (result instanceof Error) {
+              // A missing id marks the end of the collection. Only report an
+              // error when nothing could be loaded at all.
+              if (results.length === 0) {
+                setError(new Error("Could not retrieve token data."));
+              }
+              break tokenScan;
+            }
+
+            results.push(result);
+          }
+        }
+
+        setData(results);
+      } catch (error) {
+        setError(
+          error instanceof Error
+            ? error
+            : new Error("Could not retrieve token data.")
+        );
+      } finally {
+        setLoading(false);
+      }
     }
 
     getAllTokens();
