@@ -36,44 +36,44 @@ export function useContractValue({
   const [error, setError] = useState<Error | undefined>();
 
   useEffect(() => {
-    const contract = new Contract(contractId);
-
     async function getContractValue() {
-      if (!address || !contractId || !server || !func) return;
-
-      let account;
-
-      try {
-        account = await server.getAccount(address);
-      } catch (error: any) {
+      if (!address || !contractId || !server || !func) {
         setLoading(false);
-        setError(error ? new Error("Account missing.") : error);
-      }
-
-      if (!account) {
         return;
       }
 
-      const tx = new TransactionBuilder(
-        new Account(account.id, account.sequence),
-        {
-          fee: "100",
-          networkPassphrase,
+      try {
+        setError(undefined);
+        const contract = new Contract(contractId);
+        const account = await server.getAccount(address);
+
+        const tx = new TransactionBuilder(
+          new Account(account.id, account.sequence),
+          {
+            fee: "100",
+            networkPassphrase,
+          }
+        )
+          .addOperation(contract.call(func, ...(params || [])))
+          .setTimeout(TimeoutInfinite)
+          .build();
+        const { results } = await server.simulateTransaction(tx);
+
+        if (!results || results.length !== 1) {
+          setData(undefined);
+          setError(new Error("Failed to get data."));
+          return;
         }
-      )
-        .addOperation(contract.call(func, ...(params || [])))
-        .setTimeout(TimeoutInfinite)
-        .build();
-      const { results } = await server.simulateTransaction(tx);
-      setLoading(false);
 
-      if (!results || results.length !== 1) {
-        setError(new Error("Failed to get data."));
+        setData(xdr.ScVal.fromXDR(Buffer.from(results[0].xdr, "base64")));
+      } catch (error) {
+        setData(undefined);
+        setError(
+          error instanceof Error ? error : new Error("Failed to get data.")
+        );
+      } finally {
+        setLoading(false);
       }
-
-      setData(
-        results && xdr.ScVal.fromXDR(Buffer.from(results[0].xdr, "base64"))
-      );
     }
 
     getContractValue();
