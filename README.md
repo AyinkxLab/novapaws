@@ -53,6 +53,7 @@ Each state change takes a nonce and a `Signature`, which the contract verifies b
 npm install
 npm run dev          # http://localhost:5173
 npm run typecheck    # tsc --noEmit
+npm test             # Vitest suite
 npm run build        # production bundle in dist/
 ```
 
