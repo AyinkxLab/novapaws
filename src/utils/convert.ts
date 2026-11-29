@@ -8,7 +8,7 @@ export function scValToBigNumber(scval: xdr.ScVal | undefined): BigNumber {
     }
     case xdr.ScValType.scvU63(): {
       const { high, low } = scval.u63();
-      return bigNumberFromBytes(false, high, low);
+      return bigNumberFromWords(false, high, low);
     }
     case xdr.ScValType.scvU32(): {
       return new BigNumber(scval.u32());
@@ -21,23 +21,23 @@ export function scValToBigNumber(scval: xdr.ScVal | undefined): BigNumber {
       switch (obj.switch()) {
         case xdr.ScObjectType.scoU64(): {
           const { high, low } = obj.u64();
-          return bigNumberFromBytes(false, high, low);
+          return bigNumberFromWords(false, high, low);
         }
         case xdr.ScObjectType.scoI64(): {
           const { high, low } = obj.i64();
-          return bigNumberFromBytes(true, high, low);
+          return bigNumberFromWords(true, high, low);
         }
         case xdr.ScObjectType.scoU128(): {
           const parts = obj.u128();
           const a = parts.hi();
           const b = parts.lo();
-          return bigNumberFromBytes(false, a.high, a.low, b.high, b.low);
+          return bigNumberFromWords(false, a.high, a.low, b.high, b.low);
         }
         case xdr.ScObjectType.scoI128(): {
           const parts = obj.i128();
           const a = parts.hi();
           const b = parts.lo();
-          return bigNumberFromBytes(true, a.high, a.low, b.high, b.low);
+          return bigNumberFromWords(true, a.high, a.low, b.high, b.low);
         }
         default:
           throw new Error(
@@ -51,6 +51,21 @@ export function scValToBigNumber(scval: xdr.ScVal | undefined): BigNumber {
       );
     }
   }
+}
+
+// XDR u64/i64/u128/i128 parts are 32-bit words, not bytes.
+function bigNumberFromWords(signed: boolean, ...words: number[]): BigNumber {
+  let sign = 1;
+  if (signed && (words[0] >>> 0) & 0x80000000) {
+    // top bit is set, negative number.
+    sign = -1;
+    words[0] = (words[0] >>> 0) & 0x7fffffff;
+  }
+  let b = BigInt(0);
+  for (const word of words) {
+    b = (b << BigInt(32)) | BigInt(word >>> 0);
+  }
+  return new BigNumber(b.toString()).mul(sign);
 }
 
 function bigNumberFromBytes(
@@ -76,11 +91,6 @@ export function bigNumberToI128(value: BigNumber): xdr.ScVal {
   const buf = bigintToBuf(b);
   if (buf.length > 16) {
     throw new Error("BigNumber overflows i128");
-  }
-
-  if (value.isNegative()) {
-    // Clear the top bit
-    buf[0] &= 0x7f;
   }
 
   // left-pad with zeros up to 16 bytes
@@ -121,11 +131,6 @@ function bigintToBuf(bn: bigint): Buffer {
     u8[i] = parseInt(hex.slice(j, j + 2), 16);
     i += 1;
     j += 2;
-  }
-
-  if (bn < BigInt(0)) {
-    // Set the top bit
-    u8[0] |= 0x80;
   }
 
   return Buffer.from(u8);
