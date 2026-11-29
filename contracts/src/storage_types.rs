@@ -28,4 +28,5 @@ pub enum DataKey {
     Approval(ApprovalKey),
     Owner(i128),
     Supply,
+    NextId,
 }

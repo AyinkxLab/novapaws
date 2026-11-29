@@ -33,6 +33,19 @@ pub fn increment_supply(env: &Env) {
     env.storage().set(key, read_supply(env) + 1);
 }
 
+pub fn read_next_id(env: &Env) -> i128 {
+    let key = DataKey::NextId;
+    match env.storage().get(key) {
+        Some(counter) => counter.unwrap(),
+        None => 0,
+    }
+}
+
+pub fn write_next_id(env: &Env, value: i128) {
+    let key = DataKey::NextId;
+    env.storage().set(key, value);
+}
+
 pub fn read_minted(env: &Env, owner: Identifier) -> bool {
     let key = DataKey::Minted(owner);
     match env.storage().get(key) {

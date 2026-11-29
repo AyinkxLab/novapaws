@@ -1,7 +1,8 @@
 use crate::admin::{check_admin, has_administrator, read_administrator, write_administrator};
 use crate::approval::{read_approval, read_approval_all, write_approval, write_approval_all};
 use crate::balance::{
-    check_minted, increment_supply, read_balance, read_supply, write_balance, write_minted,
+    check_minted, increment_supply, read_balance, read_next_id, write_balance, write_minted,
+    write_next_id,
 };
 use crate::event;
 use crate::interface::{NonFungibleTokenTrait, WriteType};
@@ -158,6 +159,17 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         check_admin(&env, &admin);
         verify_and_consume_nonce(&env, &admin, nonce);
 
+        assert!(
+            read_owner(&env, id) == zero_address(&env),
+            "token already exists"
+        );
+
+        // Reserve the id so mint_next never hands it out again.
+        let next_id = read_next_id(&env);
+        if id >= next_id {
+            write_next_id(&env, id + 1);
+        }
+
         write_balance(&env, to.clone(), WriteType::Add);
         write_owner(&env, id, to.clone());
         increment_supply(&env);
@@ -172,9 +184,14 @@ impl NonFungibleTokenTrait for NonFungibleToken {
     fn mint_next(env: Env) {
         let to = Identifier::from(env.invoker());
         check_minted(&env, to.clone());
-        write_minted(&env, to.clone());
 
-        let next_id = read_supply(&env) + 1;
+        let next_id = read_next_id(&env) + 1;
+        assert!(
+            read_owner(&env, next_id) == zero_address(&env),
+            "token already exists"
+        );
+        write_next_id(&env, next_id);
+        write_minted(&env, to.clone());
 
         write_balance(&env, to.clone(), WriteType::Add);
         write_owner(&env, next_id, to.clone());

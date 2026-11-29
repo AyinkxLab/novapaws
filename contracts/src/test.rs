@@ -83,6 +83,45 @@ fn test_mint_next_twice() {
 }
 
 #[test]
+fn test_mint_next_does_not_reuse_explicit_id() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user1 = generate_keypair();
+    let user1_id = to_ed25519(&env, &user1);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user1_id, &10);
+
+    let user2 = env.accounts().generate();
+    token.mint_next(&user2);
+
+    // mint_next must not overwrite the token minted with an explicit id.
+    assert_eq!(token.owner(&10), user1_id);
+    assert_eq!(token.balance(&user1_id), 1);
+    assert_eq!(token.balance(&(&user2).into()), 1);
+    // The counter was bumped to 11 by mint(id = 10), so the next id is 12.
+    assert_eq!(token.owner(&12), (&user2).into());
+    assert_eq!(token.owner(&11), zero_address(&env));
+}
+
+#[test]
+#[should_panic(expected = "token already exists")]
+fn test_mint_existing_id_panics() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user = generate_keypair();
+    let user_id = to_ed25519(&env, &user);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user_id, &1);
+    token.mint(&admin, &user_id, &1);
+}
+
+#[test]
 fn test_burn() {
     let (env, token) = Token::create();
 
