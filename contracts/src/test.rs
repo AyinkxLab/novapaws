@@ -6,6 +6,7 @@ use crate::testutils::{to_ed25519, Token, TOKEN_NAME, TOKEN_SYMBOL};
 use ed25519_dalek::Keypair;
 use rand::thread_rng;
 use soroban_sdk::testutils::Accounts;
+use soroban_sdk::{symbol, IntoVal};
 
 fn generate_keypair() -> Keypair {
     Keypair::generate(&mut thread_rng())
@@ -246,6 +247,109 @@ fn test_initialize_already_initialized() {
 
     token.initialize(&admin1_id);
     token.initialize(&admin1_id);
+}
+
+#[test]
+#[should_panic]
+fn test_signature_for_xfer_cannot_be_replayed_against_appr() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user1 = generate_keypair();
+    let user1_id = to_ed25519(&env, &user1);
+    let user2 = generate_keypair();
+    let user2_id = to_ed25519(&env, &user2);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user1_id, &1);
+
+    // Sign exactly what xfer would need, then submit it to appr with the same
+    // argument tuple shape and nonce.
+    let nonce = token.nonce(&user1_id);
+    let args = (user1_id.clone(), nonce, &user2_id, 1i128).into_val(&env);
+    let auth = token.sign_payload(&user1, symbol!("xfer"), args);
+
+    token.client().appr(&auth, &nonce, &user2_id, &1);
+}
+
+#[test]
+#[should_panic]
+fn test_xfer_rejects_invalid_signature() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user1 = generate_keypair();
+    let user1_id = to_ed25519(&env, &user1);
+    let user2 = generate_keypair();
+    let user2_id = to_ed25519(&env, &user2);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user1_id, &1);
+
+    let nonce = token.nonce(&user1_id);
+    token
+        .client()
+        .xfer(&token.zero_signature(&user1), &nonce, &user2_id, &1);
+}
+
+#[test]
+#[should_panic]
+fn test_appr_rejects_invalid_signature() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user1 = generate_keypair();
+    let user1_id = to_ed25519(&env, &user1);
+    let user2 = generate_keypair();
+    let user2_id = to_ed25519(&env, &user2);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user1_id, &1);
+
+    let nonce = token.nonce(&user1_id);
+    token
+        .client()
+        .appr(&token.zero_signature(&user1), &nonce, &user2_id, &1);
+}
+
+#[test]
+#[should_panic]
+fn test_mint_rejects_invalid_signature() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user = generate_keypair();
+    let user_id = to_ed25519(&env, &user);
+
+    token.initialize(&admin_id);
+
+    let nonce = token.nonce(&admin_id);
+    token
+        .client()
+        .mint(&token.zero_signature(&admin), &nonce, &user_id, &1);
+}
+
+#[test]
+#[should_panic]
+fn test_burn_rejects_invalid_signature() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user = generate_keypair();
+    let user_id = to_ed25519(&env, &user);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user_id, &1);
+
+    let nonce = token.nonce(&admin_id);
+    token
+        .client()
+        .burn(&token.zero_signature(&admin), &nonce, &1);
 }
 
 #[test]

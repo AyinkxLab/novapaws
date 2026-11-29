@@ -4,7 +4,7 @@ use crate::contract::{NonFungibleToken, NonFungibleTokenClient};
 use ed25519_dalek::Keypair;
 use soroban_auth::{Ed25519Signature, Identifier, Signature, SignaturePayload, SignaturePayloadV0};
 use soroban_sdk::testutils::ed25519::Sign;
-use soroban_sdk::{symbol, AccountId, Bytes, BytesN, Env, IntoVal};
+use soroban_sdk::{symbol, AccountId, Bytes, BytesN, Env, IntoVal, RawVal, Symbol, Vec};
 
 pub const TOKEN_NAME: &str = "Non Fungible Dogs";
 pub const TOKEN_SYMBOL: &str = "NFD";
@@ -41,6 +41,33 @@ impl Token {
         let name: Bytes = TOKEN_NAME.into_val(&self.env);
         let symbol: Bytes = TOKEN_SYMBOL.into_val(&self.env);
         NonFungibleTokenClient::new(&self.env, &self.contract_id).initialize(admin, &name, &symbol);
+    }
+
+    pub fn client(&self) -> NonFungibleTokenClient {
+        NonFungibleTokenClient::new(&self.env, &self.contract_id)
+    }
+
+    /// Signs an arbitrary payload so tests can exercise signature mismatch cases.
+    pub fn sign_payload(&self, keypair: &Keypair, name: Symbol, args: Vec<RawVal>) -> Signature {
+        let msg = SignaturePayload::V0(SignaturePayloadV0 {
+            name,
+            contract: self.contract_id.clone(),
+            network: self.env.ledger().network_passphrase(),
+            args,
+        });
+
+        Signature::Ed25519(Ed25519Signature {
+            public_key: BytesN::from_array(&self.env, &keypair.public.to_bytes()),
+            signature: keypair.sign(msg).unwrap().into_val(&self.env),
+        })
+    }
+
+    /// A signature with the right public key but 64 zero bytes.
+    pub fn zero_signature(&self, keypair: &Keypair) -> Signature {
+        Signature::Ed25519(Ed25519Signature {
+            public_key: BytesN::from_array(&self.env, &keypair.public.to_bytes()),
+            signature: BytesN::from_array(&self.env, &[0u8; 64]),
+        })
     }
 
     pub fn nonce(&self, owner: &Identifier) -> i128 {
@@ -94,7 +121,7 @@ impl Token {
             name: symbol!("appr_all"),
             contract: self.contract_id.clone(),
             network: self.env.ledger().network_passphrase(),
-            args: (owner_id, &nonce, operator).into_val(&self.env),
+            args: (owner_id, &nonce, operator, &true).into_val(&self.env),
         });
 
         let auth = Signature::Ed25519(Ed25519Signature {

@@ -89,6 +89,15 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         check_owner(&env, &owner.identifier(&env), id);
         verify_and_consume_nonce(&env, &owner, nonce);
 
+        let owner_id = owner.identifier(&env);
+
+        verify(
+            &env,
+            &owner,
+            symbol!("appr"),
+            (&owner_id, nonce, &operator, id),
+        );
+
         write_approval(&env, id, operator.clone());
 
         event::approve(&env, operator, id);
@@ -97,8 +106,17 @@ impl NonFungibleTokenTrait for NonFungibleToken {
     fn appr_all(env: Env, owner: Signature, nonce: i128, operator: Identifier, approved: bool) {
         verify_and_consume_nonce(&env, &owner, nonce);
 
-        write_approval_all(&env, owner.identifier(&env), operator.clone(), approved);
-        event::approve_all(&env, operator, owner.identifier(&env))
+        let owner_id = owner.identifier(&env);
+
+        verify(
+            &env,
+            &owner,
+            symbol!("appr_all"),
+            (&owner_id, nonce, &operator, approved),
+        );
+
+        write_approval_all(&env, owner_id.clone(), operator.clone(), approved);
+        event::approve_all(&env, operator, owner_id)
     }
 
     fn get_appr(env: Env, id: i128) -> Identifier {
@@ -121,11 +139,15 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         check_owner(&env, &from.identifier(&env), id);
         verify_and_consume_nonce(&env, &from, nonce);
 
+        let from_id = from.identifier(&env);
+
+        verify(&env, &from, symbol!("xfer"), (&from_id, nonce, &to, id));
+
         write_owner(&env, id, to.clone());
-        write_balance(&env, from.identifier(&env), WriteType::Remove);
+        write_balance(&env, from_id.clone(), WriteType::Remove);
         write_balance(&env, to.clone(), WriteType::Add);
 
-        event::transfer(&env, from.identifier(&env), to, id);
+        event::transfer(&env, from_id, to, id);
     }
 
     fn xfer_from(
@@ -139,8 +161,17 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         check_owner(&env, &from, id);
         verify_and_consume_nonce(&env, &spender, nonce);
 
-        if spender.identifier(&env) == read_approval(&env, id)
-            || read_approval_all(&env, from.clone(), spender.identifier(&env))
+        let spender_id = spender.identifier(&env);
+
+        verify(
+            &env,
+            &spender,
+            symbol!("xfer_from"),
+            (&spender_id, nonce, &from, &to, id),
+        );
+
+        if spender_id == read_approval(&env, id)
+            || read_approval_all(&env, from.clone(), spender_id)
         {
             write_approval(&env, id, zero_address(&env));
 
@@ -157,6 +188,10 @@ impl NonFungibleTokenTrait for NonFungibleToken {
     fn mint(env: Env, admin: Signature, nonce: i128, to: Identifier, id: i128) {
         check_admin(&env, &admin);
         verify_and_consume_nonce(&env, &admin, nonce);
+
+        let admin_id = admin.identifier(&env);
+
+        verify(&env, &admin, symbol!("mint"), (&admin_id, nonce, &to, id));
 
         write_balance(&env, to.clone(), WriteType::Add);
         write_owner(&env, id, to.clone());
@@ -190,6 +225,10 @@ impl NonFungibleTokenTrait for NonFungibleToken {
     fn burn(env: Env, admin: Signature, nonce: i128, id: i128) {
         check_admin(&env, &admin);
         verify_and_consume_nonce(&env, &admin, nonce);
+
+        let admin_id = admin.identifier(&env);
+
+        verify(&env, &admin, symbol!("burn"), (&admin_id, nonce, id));
 
         let from = read_owner(&env, id);
         write_owner(&env, id, zero_address(&env));
