@@ -1,6 +1,11 @@
 import { createContext, ReactNode, useState } from "react";
-import { getNetworkDetails, getPublicKey } from "@stellar/freighter-api";
+import {
+  getNetworkDetails,
+  getPublicKey,
+  isConnected,
+} from "@stellar/freighter-api";
 import { Server } from "soroban-client";
+import { FUTURENET_PASSPHRASE } from "../utils/constants";
 
 export interface NetworkDetailsType {
   network: string;
@@ -13,6 +18,8 @@ export interface WalletContextType {
   networkDetails?: NetworkDetailsType;
   server?: Server;
   connect(): Promise<void>;
+  /** Human-readable failure from the most recent connect attempt. */
+  error?: string;
 }
 
 export interface WalletProviderProps {
@@ -27,23 +34,54 @@ export function WalletProvider({ children }: WalletProviderProps) {
   const [walletContext, setWalletContext] = useState<WalletContextType>({
     connect: async () => {},
   });
+  const [error, setError] = useState<string>();
 
   const connect = async () => {
-    const walletAddress = await getPublicKey();
+    setError(undefined);
 
-    if (!walletAddress) return;
+    try {
+      if (!(await isConnected())) {
+        setError(
+          "Freighter wallet not found. Install the extension and try again."
+        );
+        return;
+      }
 
-    const networkDetails = await getNetworkDetails();
-    setWalletContext({
-      address: walletAddress,
-      networkDetails: networkDetails,
-      server: new Server(
-        // "http://localhost:8000/soroban/rpc",
-        "https://kalepail-futurenet.stellar.quest/soroban/rpc",
-        { allowHttp: true }
-      ), // Thanks kalepail!
-      connect,
-    });
+      const walletAddress = await getPublicKey();
+
+      if (!walletAddress) {
+        setError("Freighter did not return an account. Unlock it and retry.");
+        return;
+      }
+
+      const networkDetails = await getNetworkDetails();
+
+      if (networkDetails.networkPassphrase !== FUTURENET_PASSPHRASE) {
+        setError(
+          `Wrong network: switch Freighter to Futurenet. Expected "${FUTURENET_PASSPHRASE}", got "${networkDetails.networkPassphrase}".`
+        );
+        return;
+      }
+
+      setWalletContext({
+        address: walletAddress,
+        networkDetails: networkDetails,
+        server: new Server(
+          // "http://localhost:8000/soroban/rpc",
+          "https://kalepail-futurenet.stellar.quest/soroban/rpc",
+          { allowHttp: true }
+        ), // Thanks kalepail!
+        connect,
+      });
+    } catch (caught) {
+      const message =
+        caught instanceof Error ? caught.message : String(caught ?? "");
+      setError(
+        /declin|denied|reject/i.test(message)
+          ? "Connection request was rejected in Freighter."
+          : message || "Could not connect to Freighter."
+      );
+    }
   };
 
   return (
@@ -53,6 +91,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
         networkDetails: walletContext.networkDetails,
         server: walletContext.server,
         connect,
+        error,
       }}
     >
       {children}
