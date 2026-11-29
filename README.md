@@ -45,7 +45,71 @@ rpc.sh                local Stellar quickstart node for contract development
 | `burn(admin, nonce, id)` | Admin burns a token |
 | `owner(id)`, `balance(owner)`, `token_uri(id)`, `name()`, `symbol()` | Reads |
 
-Each state change takes a nonce and a `Signature`, which the contract verifies before writing.
+Each signed state change takes a nonce and a `Signature`, which the contract verifies before writing. See [Authentication](#authentication) for exactly what the client must sign.
+
+## Authentication
+
+The contract predates `Address::require_auth`, so authorisation is explicit: a state-changing entry point takes a `soroban_auth::Signature` plus the caller's expected nonce, and the contract checks both the identifier and a signed payload before it writes anything.
+
+### Nonces
+
+A nonce is stored per `soroban_auth::Identifier` (ed25519 public key, account id or contract id), starting at `0`.
+
+- Every signed call must pass the current nonce and the contract increments it after a successful call.
+- Read it with `nonce(id)` before signing; the contract rejects a nonce that is not exactly the stored value (`"incorrect nonce"`), so two calls signed with the same nonce cannot both succeed.
+- `Signature::Invoker` is the exception: the invocation itself authenticates the caller, no nonce is stored, and the `nonce` argument must be `0` (`"nonce should be zero for Invoker"`).
+- `Signature::Account` and `Signature::Ed25519` carry a real signature over the payload described below.
+
+### Signature payload
+
+An ed25519 (or account) signature is over the serialised `SignaturePayload::V0`:
+
+| Field | Value |
+| --- | --- |
+| `name` | The procedure symbol, e.g. `symbol!("mint")` |
+| `contract` | The deployed contract id |
+| `network` | `env.ledger().network_passphrase()` |
+| `args` | The argument tuple listed below, including the signer's identifier and the nonce |
+
+Sign the whole payload, never the arguments alone. The identifier in the payload is derived from the `Signature` itself, so a signature made for one identifier cannot be submitted as another. The contract passes the same symbol and tuple to `soroban_auth::verify`, so a signature made for one procedure (or with different arguments) fails even if the nonce is correct.
+
+A worked `mint` call, mirroring `contracts/src/testutils.rs`:
+
+```rust
+let admin_id = to_ed25519(&env, &admin);          // the signer's Identifier
+let nonce = client.nonce(&admin_id);              // read the current nonce
+let args = (admin_id.clone(), &nonce, &to, id).into_val(&env);
+
+let payload = SignaturePayload::V0(SignaturePayloadV0 {
+    name: symbol!("mint"),
+    contract: contract_id.clone(),
+    network: env.ledger().network_passphrase(),
+    args,
+});
+
+let auth = Signature::Ed25519(Ed25519Signature {
+    public_key: admin.public.to_bytes().into_val(&env),
+    signature: admin.sign(payload).unwrap().into_val(&env),
+});
+
+client.mint(&auth, &nonce, &to, &id);             // the same nonce is passed again
+```
+
+### Tuples per entry point
+
+The tuple order is the order used in `contracts/src/testutils.rs`, which is the order the contract verifies. It is not always the entry point's parameter order — `xfer_from` takes `nonce` after `to` but signs it second.
+
+| Entry point | Signed tuple |
+| --- | --- |
+| `set_admin(admin, nonce, new_admin)` | `(admin_id, nonce, new_admin)` |
+| `appr(owner, nonce, operator, id)` | `(owner_id, nonce, operator, id)` |
+| `appr_all(owner, nonce, operator, approved)` | `(owner_id, nonce, operator, approved)` |
+| `xfer(from, nonce, to, id)` | `(from_id, nonce, to, id)` |
+| `xfer_from(spender, from, to, nonce, id)` | `(spender_id, nonce, from, to, id)` |
+| `mint(admin, nonce, to, id)` | `(admin_id, nonce, to, id)` |
+| `burn(admin, nonce, id)` | `(admin_id, nonce, id)` |
+
+`mint_next()` is the odd one out. It takes no `Signature` and no nonce: it mints to `env.invoker()` directly, so the transaction source account is the minter. Each address can call it once (`"already minted"`), which is why there is no nonce to coordinate.
 
 ## Running it
 
