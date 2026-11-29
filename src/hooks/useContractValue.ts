@@ -1,16 +1,15 @@
 import { useState, useEffect } from "react";
 import {
-  Account,
   Contract,
-  Server,
+  SorobanRpc,
   TimeoutInfinite,
   TransactionBuilder,
   xdr,
-} from "soroban-client";
+} from "@stellar/stellar-sdk";
 
 export interface UseContractValueProps {
   address?: string;
-  server?: Server;
+  server?: SorobanRpc.Server;
   networkPassphrase?: string;
   contractId: string;
   func?: string;
@@ -55,7 +54,7 @@ export function useContractValue({
       }
 
       const tx = new TransactionBuilder(
-        new Account(account.id, account.sequence),
+        account,
         {
           fee: "100",
           networkPassphrase,
@@ -64,16 +63,19 @@ export function useContractValue({
         .addOperation(contract.call(func, ...(params || [])))
         .setTimeout(TimeoutInfinite)
         .build();
-      const { results } = await server.simulateTransaction(tx);
+      const simulation = await server.simulateTransaction(tx);
       setLoading(false);
 
-      if (!results || results.length !== 1) {
+      if (SorobanRpc.Api.isSimulationError(simulation)) {
+        setError(new Error(simulation.error));
+        return;
+      }
+
+      if (!simulation.result) {
         setError(new Error("Failed to get data."));
       }
 
-      setData(
-        results && xdr.ScVal.fromXDR(Buffer.from(results[0].xdr, "base64"))
-      );
+      setData(simulation.result?.retval);
     }
 
     getContractValue();

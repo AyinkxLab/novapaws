@@ -2,13 +2,12 @@ import { Button } from "@mantine/core";
 import { signTransaction } from "@stellar/freighter-api";
 import { useState } from "react";
 import {
-  Account,
   Contract,
+  SorobanRpc,
   TimeoutInfinite,
   TransactionBuilder,
-} from "soroban-client";
+} from "@stellar/stellar-sdk";
 import { useWalletContext } from "../../hooks/useWalletContext";
-import { addFootprint } from "../../utils/addFootprint";
 import { DELAY, MAX_POLL } from "../../utils/constants";
 
 export interface MintButtonProps {
@@ -33,7 +32,7 @@ export function MintButton({
 
     const account = await server.getAccount(address);
 
-    let tx = new TransactionBuilder(new Account(account.id, account.sequence), {
+    const tx = new TransactionBuilder(account, {
       fee: "100",
       networkPassphrase: networkDetails.networkPassphrase,
     })
@@ -41,10 +40,9 @@ export function MintButton({
       .setTimeout(TimeoutInfinite)
       .build();
 
-    const { footprint } = await server.simulateTransaction(tx);
-    tx = addFootprint(tx, networkDetails.networkPassphrase, footprint);
+    const prepared = await server.prepareTransaction(tx);
 
-    const signed = await signTransaction(tx.toXDR(), {
+    const signed = await signTransaction(prepared.toXDR(), {
       networkPassphrase: networkDetails.networkPassphrase,
     });
 
@@ -53,14 +51,16 @@ export function MintButton({
       networkDetails.networkPassphrase
     );
 
-    const { id } = await server.sendTransaction(toSubmit);
+    const { hash } = await server.sendTransaction(toSubmit);
 
     for (let i = 0; i < MAX_POLL; i++) {
-      const response = await server.getTransactionStatus(id);
+      const response = await server.getTransaction(hash);
 
-      if (response.status === "error") return;
+      if (response.status === SorobanRpc.Api.GetTransactionStatus.FAILED) {
+        return;
+      }
 
-      if (response.status === "success") {
+      if (response.status === SorobanRpc.Api.GetTransactionStatus.SUCCESS) {
         handleMinted();
         return;
       }

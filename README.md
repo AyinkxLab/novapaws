@@ -29,7 +29,7 @@ rpc.sh                local Stellar quickstart node for contract development
 | --- | --- |
 | Contract | Rust, `soroban-sdk` 0.4.3, `soroban-auth` |
 | Front end | React 18, Vite 4, Mantine 5, TypeScript |
-| Chain access | `soroban-client` 0.3, `@stellar/freighter-api` 1.3 |
+| Chain access | `@stellar/stellar-sdk` 11, `@stellar/freighter-api` 1.3 |
 
 ## Contract interface
 

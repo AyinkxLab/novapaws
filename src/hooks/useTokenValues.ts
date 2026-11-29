@@ -1,12 +1,10 @@
 import { useState, useEffect } from "react";
 import {
-  Account,
   Contract,
-  Server,
+  SorobanRpc,
   TimeoutInfinite,
   TransactionBuilder,
-  xdr,
-} from "soroban-client";
+} from "@stellar/stellar-sdk";
 import {
   bigNumberToI128,
   scValToAccountString,
@@ -23,7 +21,7 @@ export type TokenValuesType = {
 
 export interface UseTokenValueProps {
   address?: string;
-  server?: Server;
+  server?: SorobanRpc.Server;
   networkPassphrase?: string;
   contractId: string;
 }
@@ -60,7 +58,7 @@ export function useTokenValues({
 
       const account = await server.getAccount(address);
       let tx = new TransactionBuilder(
-        new Account(account.id, account.sequence),
+        account,
         {
           fee: "100",
           networkPassphrase,
@@ -74,19 +72,21 @@ export function useTokenValues({
 
       const uriResponse = await server.simulateTransaction(tx);
 
-      if (!uriResponse.results || uriResponse.results.length !== 1) {
+      if (SorobanRpc.Api.isSimulationError(uriResponse)) {
         return new Error("Failed to get URI data.");
       }
 
-      const uri = scValToString(
-        xdr.ScVal.fromXDR(Buffer.from(uriResponse.results[0].xdr, "base64"))
-      );
+      if (!uriResponse.result) {
+        return new Error("Failed to get URI data.");
+      }
+
+      const uri = scValToString(uriResponse.result.retval);
 
       if (!uri) {
         return new Error("Failed to convert URI data.");
       }
 
-      tx = new TransactionBuilder(new Account(account.id, account.sequence), {
+      tx = new TransactionBuilder(account, {
         fee: "100",
         networkPassphrase,
       })
@@ -98,13 +98,15 @@ export function useTokenValues({
 
       const ownerResponse = await server.simulateTransaction(tx);
 
-      if (!ownerResponse.results || ownerResponse.results.length !== 1) {
+      if (SorobanRpc.Api.isSimulationError(ownerResponse)) {
         return new Error("Failed to get owner data.");
       }
 
-      const owner = scValToAccountString(
-        xdr.ScVal.fromXDR(Buffer.from(ownerResponse.results[0].xdr, "base64"))
-      );
+      if (!ownerResponse.result) {
+        return new Error("Failed to get owner data.");
+      }
+
+      const owner = scValToAccountString(ownerResponse.result.retval);
 
       if (!owner) {
         return new Error("Failed to convert owner data.");
