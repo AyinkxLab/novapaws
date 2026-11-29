@@ -66,7 +66,13 @@ cargo test
 cargo build --target wasm32-unknown-unknown --release
 ```
 
-`rpc.sh` starts a local quickstart node on port 8000 if you want to deploy against a private network.
+`rpc.sh` starts a local quickstart node on port 8000 if you want to deploy against a private network:
+
+```bash
+./rpc.sh
+```
+
+The script pins `stellar/quickstart:soroban-dev` by digest (`sha256:8968d5c3…`) and runs it with `--protocol-version 20`, the protocol the contract's `soroban-sdk` 0.4.3 targets. That pin is intentional: pulling a newer quickstart image changes the protocol and the contract can then fail to deploy or run. To bump it, upgrade the SDK and the CI toolchain first, choose a quickstart tag for the matching protocol, resolve its digest with `docker pull` and `docker inspect --format='{{index .RepoDigests 0}}'`, then update the digest and protocol version in `rpc.sh` and this note together. The `--futurenet` flag is a legacy option of the pinned image and may not exist in newer tags.
 
 ## Checks in CI
 
