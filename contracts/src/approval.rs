@@ -1,33 +1,34 @@
-use crate::owner::zero_address;
-use crate::storage_types::DataKey;
-use crate::storage_types::{ApprovalAll, ApprovalKey};
-use soroban_auth::Identifier;
-use soroban_sdk::Env;
+use crate::storage_types::{ApprovalAll, DataKey};
+use soroban_sdk::{Address, Env};
 
-pub fn read_approval(env: &Env, id: i128) -> Identifier {
-    let key = DataKey::Approval(ApprovalKey::ID(id));
-    if let Some(approval) = env.storage().get(key) {
-        approval.unwrap()
-    } else {
-        zero_address(env)
-    }
+pub fn read_approval(env: &Env, id: u32) -> Option<Address> {
+    env.storage().persistent().get(&DataKey::Approval(id))
 }
 
-pub fn read_approval_all(env: &Env, owner: Identifier, operator: Identifier) -> bool {
-    let key = DataKey::Approval(ApprovalKey::All(ApprovalAll { operator, owner }));
-    if let Some(approval) = env.storage().get(key) {
-        approval.unwrap()
-    } else {
-        false
-    }
+pub fn write_approval(env: &Env, id: u32, operator: &Address) {
+    env.storage()
+        .persistent()
+        .set(&DataKey::Approval(id), operator);
 }
 
-pub fn write_approval(env: &Env, id: i128, operator: Identifier) {
-    let key = DataKey::Approval(ApprovalKey::ID(id));
-    env.storage().set(key, operator);
+pub fn remove_approval(env: &Env, id: u32) {
+    env.storage().persistent().remove(&DataKey::Approval(id));
 }
 
-pub fn write_approval_all(env: &Env, owner: Identifier, operator: Identifier, approved: bool) {
-    let key = DataKey::Approval(ApprovalKey::All(ApprovalAll { operator, owner }));
-    env.storage().set(key, approved);
+pub fn read_approval_all(env: &Env, owner: &Address, operator: &Address) -> bool {
+    let key = DataKey::ApprovalAll(ApprovalAll {
+        owner: owner.clone(),
+        operator: operator.clone(),
+    });
+
+    env.storage().persistent().get(&key).unwrap_or(false)
+}
+
+pub fn write_approval_all(env: &Env, owner: &Address, operator: &Address, approved: bool) {
+    let key = DataKey::ApprovalAll(ApprovalAll {
+        owner: owner.clone(),
+        operator: operator.clone(),
+    });
+
+    env.storage().persistent().set(&key, &approved);
 }

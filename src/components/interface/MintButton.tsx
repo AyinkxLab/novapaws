@@ -3,75 +3,90 @@ import { signTransaction } from "@stellar/freighter-api";
 import { useState } from "react";
 import {
   Account,
+  BASE_FEE,
   Contract,
-  TimeoutInfinite,
   TransactionBuilder,
-} from "soroban-client";
+  rpc,
+} from "@stellar/stellar-sdk";
 import { useWalletContext } from "../../hooks/useWalletContext";
-import { addFootprint } from "../../utils/addFootprint";
-import { DELAY, MAX_POLL } from "../../utils/constants";
+import { addressScVal } from "../../utils/contract";
+import { CONTRACT_ID, NETWORK_PASSPHRASE } from "../../utils/constants";
 
 export interface MintButtonProps {
   className: string;
-  contractId: string;
+  contractId?: string;
   handleMinted(): void;
 }
 
 export function MintButton({
-  contractId,
+  contractId = CONTRACT_ID,
   className,
   handleMinted,
 }: MintButtonProps) {
-  const { address, server, networkDetails } = useWalletContext();
+  const { address, server } = useWalletContext();
   const [minting, setMinting] = useState(false);
+  const [error, setError] = useState<string>();
 
   const mint = async () => {
-    if (!address || !server || !networkDetails)
-      throw new Error("No account or server");
+    if (!address) {
+      setError("Connect a wallet first.");
+      return;
+    }
+
+    if (!contractId) {
+      setError("No contract configured. Set VITE_CONTRACT_ID.");
+      return;
+    }
 
     setMinting(true);
+    setError(undefined);
 
-    const account = await server.getAccount(address);
+    try {
+      const account = await server.getAccount(address);
+      const tx = new TransactionBuilder(account, {
+        fee: BASE_FEE,
+        networkPassphrase: NETWORK_PASSPHRASE,
+      })
+        .addOperation(
+          new Contract(contractId).call("mint_next", addressScVal(address))
+        )
+        .setTimeout(60)
+        .build();
 
-    let tx = new TransactionBuilder(new Account(account.id, account.sequence), {
-      fee: "100",
-      networkPassphrase: networkDetails.networkPassphrase,
-    })
-      .addOperation(new Contract(contractId).call("mint_next"))
-      .setTimeout(TimeoutInfinite)
-      .build();
+      // prepareTransaction adds the footprint and resource fees.
+      const prepared = await server.prepareTransaction(tx);
+      const signed = await signTransaction(prepared.toXDR(), {
+        networkPassphrase: NETWORK_PASSPHRASE,
+      });
 
-    const { footprint } = await server.simulateTransaction(tx);
-    tx = addFootprint(tx, networkDetails.networkPassphrase, footprint);
+      const sent = await server.sendTransaction(
+        TransactionBuilder.fromXDR(signed, NETWORK_PASSPHRASE)
+      );
 
-    const signed = await signTransaction(tx.toXDR(), {
-      networkPassphrase: networkDetails.networkPassphrase,
-    });
-
-    const toSubmit = TransactionBuilder.fromXDR(
-      signed,
-      networkDetails.networkPassphrase
-    );
-
-    const { id } = await server.sendTransaction(toSubmit);
-
-    for (let i = 0; i < MAX_POLL; i++) {
-      const response = await server.getTransactionStatus(id);
-
-      if (response.status === "error") return;
-
-      if (response.status === "success") {
-        handleMinted();
-        return;
+      if (sent.status === "ERROR") {
+        throw new Error("Transaction was rejected.");
       }
 
-      await new Promise((resolve) => setTimeout(resolve, DELAY));
+      const result = await server.pollTransaction(sent.hash);
+
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+        handleMinted();
+      } else {
+        setError("Mint did not complete. Try again.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Mint failed.");
+    } finally {
+      setMinting(false);
     }
   };
 
   return (
-    <Button onClick={mint} className={className} disabled={minting}>
-      {minting ? "Minting..." : "Mint Now"}
-    </Button>
+    <>
+      <Button onClick={mint} className={className} disabled={minting}>
+        {minting ? "Minting..." : "Mint Now"}
+      </Button>
+      {error && <p role="alert">{error}</p>}
+    </>
   );
 }

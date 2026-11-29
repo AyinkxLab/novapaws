@@ -1,5 +1,4 @@
 import { useWalletContext } from "../../hooks/useWalletContext";
-import { CONTRACT_ID } from "../../utils/constants";
 import { TokenValuesType, useTokenValues } from "../../hooks/useTokenValues";
 import { TokenCarousel } from "../interface/TokenCarousel";
 import { TokenCard } from "../interface/TokenCard";
@@ -21,7 +20,7 @@ const useStyles = createStyles({
 export function AfterMintPage() {
   const { classes } = useStyles();
 
-  const { address, networkDetails, server } = useWalletContext();
+  const { address } = useWalletContext();
 
   if (!address) return null;
 
@@ -32,12 +31,7 @@ export function AfterMintPage() {
     defaultValue: undefined,
   });
 
-  const { loading, error, data } = useTokenValues({
-    address: address,
-    contractId: CONTRACT_ID,
-    server,
-    networkPassphrase: networkDetails?.networkPassphrase,
-  });
+  const { loading, error, data } = useTokenValues(address);
 
   if (!savedToken && loading) return <h1>Loading your token...</h1>;
 

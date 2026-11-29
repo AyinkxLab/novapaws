@@ -1,54 +1,49 @@
-use crate::{interface::NftURIs, storage_types::DataKey};
-use soroban_sdk::{Bytes, Env};
+use crate::storage_types::DataKey;
+use soroban_sdk::{Env, String};
 
-pub fn read_name(env: &Env) -> Bytes {
-    let key = DataKey::Name;
-    env.storage().get_unchecked(key).unwrap()
+const URIS: [&str; 9] = [
+    "images/bacon.png",
+    "images/bailey.png",
+    "images/coco.png",
+    "images/frankie.png",
+    "images/marley.png",
+    "images/noir.png",
+    "images/riley.png",
+    "images/scout.png",
+    "images/shadow.png",
+];
+
+pub fn read_name(env: &Env) -> String {
+    env.storage().instance().get(&DataKey::Name).unwrap()
 }
 
-pub fn write_name(env: &Env, name: Bytes) {
-    let key = DataKey::Name;
-    env.storage().set(key, name)
+pub fn write_name(env: &Env, name: &String) {
+    env.storage().instance().set(&DataKey::Name, name);
 }
 
-pub fn read_symbol(env: &Env) -> Bytes {
-    let key = DataKey::Symbol;
-    env.storage().get_unchecked(key).unwrap()
+pub fn read_symbol(env: &Env) -> String {
+    env.storage().instance().get(&DataKey::Symbol).unwrap()
 }
 
-pub fn write_symbol(env: &Env, symbol: Bytes) {
-    let key = DataKey::Symbol;
-    env.storage().set(key, symbol)
+pub fn write_symbol(env: &Env, symbol: &String) {
+    env.storage().instance().set(&DataKey::Symbol, symbol);
 }
 
-pub fn read_token_uri(env: &Env, id: i128) -> Bytes {
-    let key = DataKey::Uri(id);
-    env.storage().get_unchecked(key).unwrap()
+pub fn read_token_uri(env: &Env, id: u32) -> String {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Uri(id))
+        .expect("token does not exist")
 }
 
-pub fn write_token_uri(env: &Env, id: i128, uri: Bytes) {
-    let key = DataKey::Uri(id);
-    env.storage().set(key, uri)
+pub fn write_token_uri(env: &Env, id: u32, uri: &String) {
+    env.storage().persistent().set(&DataKey::Uri(id), uri);
 }
 
-pub fn get_rand_uri(env: &Env) -> Bytes {
-    to_bytes(
-        env,
-        match env.ledger().timestamp() % 9 {
-            0 => NftURIs::Bacon.value(),
-            1 => NftURIs::Bailey.value(),
-            2 => NftURIs::Coco.value(),
-            3 => NftURIs::Frankie.value(),
-            4 => NftURIs::Marley.value(),
-            5 => NftURIs::Noir.value(),
-            6 => NftURIs::Riley.value(),
-            7 => NftURIs::Scout.value(),
-            8 => NftURIs::Shadow.value(),
-            _ => panic!("impossible"),
-        },
-    )
-}
-
-pub fn to_bytes(env: &Env, value: &str) -> Bytes {
-    Bytes::from_slice(env, value.as_bytes())
+/// Picks a portrait from the ledger sequence and the token id.
+///
+/// This is deliberately cheap and predictable; it is metadata, not a draw.
+pub fn uri_for(env: &Env, id: u32) -> String {
+    let index = (env.ledger().sequence() + id) % URIS.len() as u32;
+    String::from_str(env, URIS[index as usize])
 }

@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useState } from "react";
 import { getNetworkDetails, getPublicKey } from "@stellar/freighter-api";
-import { Server } from "soroban-client";
+import { rpc } from "@stellar/stellar-sdk";
+import { server } from "../utils/contract";
 
 export interface NetworkDetailsType {
   network: string;
@@ -11,7 +12,7 @@ export interface NetworkDetailsType {
 export interface WalletContextType {
   address?: string;
   networkDetails?: NetworkDetailsType;
-  server?: Server;
+  server: rpc.Server;
   connect(): Promise<void>;
 }
 
@@ -24,36 +25,21 @@ export const WalletContext = createContext<WalletContextType | undefined>(
 );
 
 export function WalletProvider({ children }: WalletProviderProps) {
-  const [walletContext, setWalletContext] = useState<WalletContextType>({
-    connect: async () => {},
-  });
+  const [address, setAddress] = useState<string>();
+  const [networkDetails, setNetworkDetails] = useState<NetworkDetailsType>();
 
   const connect = async () => {
     const walletAddress = await getPublicKey();
 
     if (!walletAddress) return;
 
-    const networkDetails = await getNetworkDetails();
-    setWalletContext({
-      address: walletAddress,
-      networkDetails: networkDetails,
-      server: new Server(
-        // "http://localhost:8000/soroban/rpc",
-        "https://kalepail-futurenet.stellar.quest/soroban/rpc",
-        { allowHttp: true }
-      ), // Thanks kalepail!
-      connect,
-    });
+    setAddress(walletAddress);
+    setNetworkDetails(await getNetworkDetails());
   };
 
   return (
     <WalletContext.Provider
-      value={{
-        address: walletContext.address,
-        networkDetails: walletContext.networkDetails,
-        server: walletContext.server,
-        connect,
-      }}
+      value={{ address, networkDetails, server, connect }}
     >
       {children}
     </WalletContext.Provider>

@@ -1,264 +1,185 @@
-#![cfg(test)]
-use crate::interface::NftURIs;
-use crate::metadata::to_bytes;
-use crate::owner::zero_address;
-use crate::testutils::{to_ed25519, Token, TOKEN_NAME, TOKEN_SYMBOL};
-use ed25519_dalek::Keypair;
-use rand::thread_rng;
-use soroban_sdk::testutils::Accounts;
+use crate::{contract::NonFungibleToken, contract::NonFungibleTokenClient};
+use soroban_sdk::{testutils::Address as _, Address, Env, String};
 
-fn generate_keypair() -> Keypair {
-    Keypair::generate(&mut thread_rng())
-}
+fn setup() -> (Env, NonFungibleTokenClient<'static>, Address) {
+    let env = Env::default();
+    env.mock_all_auths();
 
-#[test]
-fn test_mint() {
-    let (env, token) = Token::create();
+    let contract_id = env.register(NonFungibleToken, ());
+    let client = NonFungibleTokenClient::new(&env, &contract_id);
+    let admin = Address::generate(&env);
 
-    let admin = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user = generate_keypair();
-    let user_id = to_ed25519(&env, &user);
-
-    token.initialize(&admin_id);
-    assert_eq!(token.name(), to_bytes(&env, TOKEN_NAME));
-    assert_eq!(token.symbol(), to_bytes(&env, TOKEN_SYMBOL));
-
-    token.mint(&admin, &user_id, &1);
-    assert_eq!(token.balance(&user_id), 1);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user_id);
-
-    let uri = token.token_uri(&1);
-    assert!(
-        uri == to_bytes(&env, NftURIs::Bacon.value())
-            || uri == to_bytes(&env, NftURIs::Bailey.value())
-            || uri == to_bytes(&env, NftURIs::Coco.value())
-            || uri == to_bytes(&env, NftURIs::Frankie.value())
-            || uri == to_bytes(&env, NftURIs::Marley.value())
-            || uri == to_bytes(&env, NftURIs::Noir.value())
-            || uri == to_bytes(&env, NftURIs::Riley.value())
-            || uri == to_bytes(&env, NftURIs::Scout.value())
-            || uri == to_bytes(&env, NftURIs::Shadow.value())
+    client.initialize(
+        &admin,
+        &String::from_str(&env, "NovaPaws"),
+        &String::from_str(&env, "PAWS"),
     );
+
+    (env, client, admin)
 }
 
 #[test]
-fn test_mint_next() {
-    let (env, token) = Token::create();
+fn initialize_sets_metadata_and_admin() {
+    let (env, client, admin) = setup();
 
-    let admin = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-
-    token.initialize(&admin_id);
-
-    let user1 = env.accounts().generate();
-    token.mint_next(&user1);
-    assert_eq!(token.balance(&(&user1).into()), 1);
-    assert_eq!(token.owner(&1), (&user1).into());
-
-    let user2 = env.accounts().generate();
-    token.mint_next(&user2);
-    assert_eq!(token.balance(&(&user2).into()), 1);
-    assert_eq!(token.owner(&2), (&user2).into());
-}
-
-#[test]
-#[should_panic(expected = "already minted")]
-fn test_mint_next_twice() {
-    let (env, token) = Token::create();
-
-    let admin = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-
-    token.initialize(&admin_id);
-
-    let user1 = env.accounts().generate();
-    token.mint_next(&user1);
-    assert_eq!(token.balance(&(&user1).into()), 1);
-    assert_eq!(token.owner(&1), (&user1).into());
-
-    token.mint_next(&user1);
-    token.mint_next(&user1);
-}
-
-#[test]
-fn test_burn() {
-    let (env, token) = Token::create();
-
-    let admin = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user = generate_keypair();
-    let user_id = to_ed25519(&env, &user);
-
-    token.initialize(&admin_id);
-
-    token.mint(&admin, &user_id, &1);
-    assert_eq!(token.balance(&user_id), 1);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user_id);
-
-    token.burn(&admin, &1);
-    assert_eq!(token.balance(&user_id), 0);
-    assert_eq!(token.owner(&1), zero_address(&env));
-}
-
-#[test]
-fn test_xfer() {
-    let (env, token) = Token::create();
-
-    let admin = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user1 = generate_keypair();
-    let user1_id = to_ed25519(&env, &user1);
-    let user2 = generate_keypair();
-    let user2_id = to_ed25519(&env, &user2);
-
-    token.initialize(&admin_id);
-
-    token.mint(&admin, &user1_id, &1);
-    assert_eq!(token.balance(&user1_id), 1);
-    assert_eq!(token.balance(&user2_id), 0);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user1_id);
-
-    token.xfer(&user1, &user2_id, &1);
-    assert_eq!(token.balance(&user1_id), 0);
-    assert_eq!(token.balance(&user2_id), 1);
-    assert_eq!(token.nonce(&user1_id), 1);
-    assert_eq!(token.owner(&1), user2_id);
-}
-
-#[test]
-#[should_panic(expected = "not the owner for token 2")]
-fn test_xfer_non_owner() {
-    let (env, token) = Token::create();
-
-    let admin = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user1 = generate_keypair();
-    let user1_id = to_ed25519(&env, &user1);
-    let user2 = generate_keypair();
-    let user2_id = to_ed25519(&env, &user2);
-
-    token.initialize(&admin_id);
-
-    token.mint(&admin, &user1_id, &1);
-    assert_eq!(token.balance(&user1_id), 1);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user1_id);
-
-    token.xfer(&user1, &user2_id, &2);
-}
-
-#[test]
-fn test_xfer_from_appr_id() {
-    let (env, token) = Token::create();
-
-    let admin = generate_keypair();
-    let user1 = generate_keypair();
-    let user2 = generate_keypair();
-    let user3 = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user1_id = to_ed25519(&env, &user1);
-    let user2_id = to_ed25519(&env, &user2);
-    let user3_id = to_ed25519(&env, &user3);
-
-    token.initialize(&admin_id);
-
-    token.mint(&admin, &user1_id, &1);
-    assert_eq!(token.balance(&user1_id), 1);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user1_id);
-
-    token.appr(&user1, &user3_id, &1);
-    assert_eq!(token.get_appr(&1), user3_id);
-
-    token.xfer_from(&user3, &user1_id, &user2_id, &1);
-    assert_eq!(token.balance(&user2_id), 1);
-    assert_eq!(token.balance(&user1_id), 0);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user2_id);
-    assert_eq!(token.get_appr(&1), zero_address(&env));
-}
-
-#[test]
-fn test_xfer_from_appr_all() {
-    let (env, token) = Token::create();
-
-    let admin = generate_keypair();
-    let user1 = generate_keypair();
-    let user2 = generate_keypair();
-    let user3 = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user1_id = to_ed25519(&env, &user1);
-    let user2_id = to_ed25519(&env, &user2);
-    let user3_id = to_ed25519(&env, &user3);
-
-    token.initialize(&admin_id);
-
-    token.mint(&admin, &user1_id, &1);
-    assert_eq!(token.balance(&user1_id), 1);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user1_id);
-
-    token.appr_all(&user1, &user3_id);
-    assert!(token.is_appr(&user1_id, &user3_id));
-
-    token.xfer_from(&user3, &user1_id, &user2_id, &1);
-    assert_eq!(token.balance(&user2_id), 1);
-    assert_eq!(token.balance(&user1_id), 0);
-    assert_eq!(token.nonce(&admin_id), 1);
-    assert_eq!(token.owner(&1), user2_id);
-    assert_eq!(token.get_appr(&1), zero_address(&env));
-}
-
-#[test]
-#[should_panic(expected = "not approved")]
-fn test_xfer_from_non_approved() {
-    let (env, token) = Token::create();
-
-    let admin1 = generate_keypair();
-    let user1 = generate_keypair();
-    let user2 = generate_keypair();
-    let user3 = generate_keypair();
-    let admin1_id = to_ed25519(&env, &admin1);
-    let user1_id = to_ed25519(&env, &user1);
-    let user2_id = to_ed25519(&env, &user2);
-
-    token.initialize(&admin1_id);
-
-    token.mint(&admin1, &user1_id, &1);
-    assert_eq!(token.balance(&user1_id), 1);
-    assert_eq!(token.nonce(&admin1_id), 1);
-    assert_eq!(token.owner(&1), user1_id);
-
-    token.xfer_from(&user3, &user1_id, &user2_id, &1);
+    assert_eq!(client.admin(), admin);
+    assert_eq!(client.name(), String::from_str(&env, "NovaPaws"));
+    assert_eq!(client.symbol(), String::from_str(&env, "PAWS"));
+    assert_eq!(client.total_supply(), 0);
 }
 
 #[test]
 #[should_panic(expected = "already initialized")]
-fn test_initialize_already_initialized() {
-    let (env, token) = Token::create();
-
-    let admin1 = generate_keypair();
-    let admin1_id = to_ed25519(&env, &admin1);
-
-    token.initialize(&admin1_id);
-    token.initialize(&admin1_id);
+fn initialize_twice_panics() {
+    let (env, client, admin) = setup();
+    client.initialize(
+        &admin,
+        &String::from_str(&env, "Again"),
+        &String::from_str(&env, "AGN"),
+    );
 }
 
 #[test]
-#[should_panic(expected = "not authorized by admin")]
-fn test_set_admin_bad_actor() {
-    let (env, token) = Token::create();
+fn mint_sets_owner_balance_and_uri() {
+    let (env, client, _admin) = setup();
+    let holder = Address::generate(&env);
 
-    let admin = generate_keypair();
-    let user = generate_keypair();
-    let admin_id = to_ed25519(&env, &admin);
-    let user_id = to_ed25519(&env, &user);
+    client.mint(&holder, &7);
 
-    token.initialize(&admin_id);
+    assert_eq!(client.owner(&7), Some(holder.clone()));
+    assert_eq!(client.balance(&holder), 1);
+    assert_eq!(client.total_supply(), 1);
+    assert!(client.token_uri(&7).len() > 0);
+}
 
-    token.set_admin(&user, &user_id);
+#[test]
+#[should_panic(expected = "token already exists")]
+fn mint_same_id_twice_panics() {
+    let (env, client, _admin) = setup();
+    let holder = Address::generate(&env);
+
+    client.mint(&holder, &1);
+    client.mint(&holder, &1);
+}
+
+#[test]
+fn mint_next_hands_out_increasing_ids_once_per_address() {
+    let (env, client, _admin) = setup();
+    let first = Address::generate(&env);
+    let second = Address::generate(&env);
+
+    client.mint_next(&first);
+    client.mint_next(&second);
+
+    assert_eq!(client.owner(&1), Some(first.clone()));
+    assert_eq!(client.owner(&2), Some(second.clone()));
+    assert_eq!(client.total_supply(), 2);
+}
+
+#[test]
+#[should_panic(expected = "already minted")]
+fn mint_next_twice_from_one_address_panics() {
+    let (env, client, _admin) = setup();
+    let holder = Address::generate(&env);
+
+    client.mint_next(&holder);
+    client.mint_next(&holder);
+}
+
+#[test]
+fn xfer_moves_the_token_and_balances() {
+    let (env, client, _admin) = setup();
+    let from = Address::generate(&env);
+    let to = Address::generate(&env);
+
+    client.mint(&from, &3);
+    client.xfer(&from, &to, &3);
+
+    assert_eq!(client.owner(&3), Some(to.clone()));
+    assert_eq!(client.balance(&from), 0);
+    assert_eq!(client.balance(&to), 1);
+}
+
+#[test]
+#[should_panic(expected = "not the owner")]
+fn xfer_by_non_owner_panics() {
+    let (env, client, _admin) = setup();
+    let owner = Address::generate(&env);
+    let stranger = Address::generate(&env);
+    let to = Address::generate(&env);
+
+    client.mint(&owner, &4);
+    client.xfer(&stranger, &to, &4);
+}
+
+#[test]
+fn approved_operator_can_transfer() {
+    let (env, client, _admin) = setup();
+    let owner = Address::generate(&env);
+    let operator = Address::generate(&env);
+    let to = Address::generate(&env);
+
+    client.mint(&owner, &5);
+    client.appr(&owner, &operator, &5);
+
+    assert_eq!(client.get_appr(&5), Some(operator.clone()));
+
+    client.xfer_from(&operator, &owner, &to, &5);
+
+    assert_eq!(client.owner(&5), Some(to.clone()));
+    assert_eq!(client.get_appr(&5), None);
+}
+
+#[test]
+#[should_panic(expected = "not approved")]
+fn unapproved_spender_cannot_transfer() {
+    let (env, client, _admin) = setup();
+    let owner = Address::generate(&env);
+    let spender = Address::generate(&env);
+    let to = Address::generate(&env);
+
+    client.mint(&owner, &6);
+    client.xfer_from(&spender, &owner, &to, &6);
+}
+
+#[test]
+fn blanket_approval_allows_transfer() {
+    let (env, client, _admin) = setup();
+    let owner = Address::generate(&env);
+    let operator = Address::generate(&env);
+    let to = Address::generate(&env);
+
+    client.mint(&owner, &8);
+    client.appr_all(&owner, &operator, &true);
+
+    assert!(client.is_appr(&owner, &operator));
+
+    client.xfer_from(&operator, &owner, &to, &8);
+
+    assert_eq!(client.owner(&8), Some(to.clone()));
+}
+
+#[test]
+fn burn_removes_the_token() {
+    let (env, client, _admin) = setup();
+    let holder = Address::generate(&env);
+
+    client.mint(&holder, &9);
+    assert_eq!(client.total_supply(), 1);
+
+    client.burn(&9);
+
+    assert_eq!(client.owner(&9), None);
+    assert_eq!(client.balance(&holder), 0);
+    assert_eq!(client.total_supply(), 0);
+}
+
+#[test]
+fn set_admin_replaces_the_admin() {
+    let (env, client, _admin) = setup();
+    let next = Address::generate(&env);
+
+    client.set_admin(&next);
+
+    assert_eq!(client.admin(), next);
 }

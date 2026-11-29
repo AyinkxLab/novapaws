@@ -1,200 +1,223 @@
 use crate::admin::{check_admin, has_administrator, read_administrator, write_administrator};
-use crate::approval::{read_approval, read_approval_all, write_approval, write_approval_all};
+use crate::approval::{
+    read_approval, read_approval_all, remove_approval, write_approval, write_approval_all,
+};
 use crate::balance::{
-    check_minted, increment_supply, read_balance, read_supply, write_balance, write_minted,
+    check_minted, increment_supply, read_balance, read_minted, read_supply, write_balance,
+    write_minted, WriteType,
 };
 use crate::event;
-use crate::interface::{NonFungibleTokenTrait, WriteType};
 use crate::metadata::{
-    get_rand_uri, read_name, read_symbol, read_token_uri, write_name, write_symbol, write_token_uri,
+    read_name, read_symbol, read_token_uri, uri_for, write_name, write_symbol, write_token_uri,
 };
-use crate::owner::{check_owner, read_owner, write_owner, zero_address};
+use crate::owner::{check_owner, read_owner, remove_owner, write_owner};
 use crate::storage_types::DataKey;
-use soroban_auth::verify;
-use soroban_auth::{Identifier, Signature};
-use soroban_sdk::{contractimpl, symbol, Bytes, Env};
+use soroban_sdk::{contract, contractimpl, Address, Env, String};
 
+// Roughly one day and thirty days at five-second ledgers.
+const TTL_THRESHOLD: u32 = 17_280;
+const TTL_EXTEND_TO: u32 = 518_400;
+
+#[contract]
 pub struct NonFungibleToken;
 
-fn read_nonce(env: &Env, id: &Identifier) -> i128 {
-    let key = DataKey::Nonce(id.clone());
-    env.storage().get(key).unwrap_or(Ok(0)).unwrap()
+fn bump_instance(env: &Env) {
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
-fn verify_and_consume_nonce(env: &Env, auth: &Signature, expected_nonce: i128) {
-    if let Signature::Invoker = auth {
-        if expected_nonce != 0 {
-            panic!("nonce should be zero for Invoker")
-        }
-        return;
-    }
+fn read_next_id(env: &Env) -> u32 {
+    env.storage().instance().get(&DataKey::NextId).unwrap_or(1)
+}
 
-    let id = auth.identifier(env);
-    let key = DataKey::Nonce(id.clone());
-    let nonce = read_nonce(env, &id);
+fn write_next_id(env: &Env, id: u32) {
+    env.storage().instance().set(&DataKey::NextId, &id);
+}
 
-    assert!(nonce == expected_nonce, "incorrect nonce");
+fn require_admin(env: &Env) -> Address {
+    let admin = read_administrator(env);
+    admin.require_auth();
+    admin
+}
 
-    env.storage().set(key, &nonce + 1);
+fn create_token(env: &Env, to: &Address, id: u32) {
+    write_balance(env, to, WriteType::Add);
+    write_owner(env, id, to);
+    increment_supply(env);
+
+    let uri = uri_for(env, id);
+    write_token_uri(env, id, &uri);
+
+    event::mint(env, to, id);
+    bump_instance(env);
 }
 
 #[contractimpl]
-impl NonFungibleTokenTrait for NonFungibleToken {
-    fn initialize(env: Env, admin: Identifier, name: Bytes, symbol: Bytes) {
-        assert!(!has_administrator(&env), "already initialized");
+impl NonFungibleToken {
+    /// Sets the administrator, name and symbol. Callable once.
+    pub fn initialize(env: Env, admin: Address, name: String, symbol: String) {
+        if has_administrator(&env) {
+            panic!("already initialized");
+        }
 
-        write_administrator(&env, admin);
-        write_name(&env, name);
-        write_symbol(&env, symbol);
+        admin.require_auth();
+
+        write_administrator(&env, &admin);
+        write_name(&env, &name);
+        write_symbol(&env, &symbol);
+        write_next_id(&env, 1);
+        bump_instance(&env);
     }
 
-    fn nonce(env: Env, id: Identifier) -> i128 {
-        read_nonce(&env, &id)
-    }
-
-    fn admin(env: Env) -> Identifier {
+    pub fn admin(env: Env) -> Address {
         read_administrator(&env)
     }
 
-    fn set_admin(env: Env, admin: Signature, nonce: i128, new_admin: Identifier) {
-        check_admin(&env, &admin);
+    /// Hands the administrator role to `new_admin`. Requires the current admin.
+    pub fn set_admin(env: Env, new_admin: Address) {
+        let admin = require_admin(&env);
 
-        verify_and_consume_nonce(&env, &admin, nonce);
+        write_administrator(&env, &new_admin);
 
-        let admin_id = admin.identifier(&env);
-
-        verify(
-            &env,
-            &admin,
-            symbol!("set_admin"),
-            (&admin_id, nonce, &new_admin),
-        );
-        write_administrator(&env, new_admin.clone());
-        event::set_admin(&env, admin_id, new_admin);
+        event::set_admin(&env, &admin, &new_admin);
+        bump_instance(&env);
     }
 
-    fn name(env: Env) -> Bytes {
+    pub fn name(env: Env) -> String {
         read_name(&env)
     }
 
-    fn symbol(env: Env) -> Bytes {
+    pub fn symbol(env: Env) -> String {
         read_symbol(&env)
     }
 
-    fn token_uri(env: Env, id: i128) -> Bytes {
+    pub fn token_uri(env: Env, id: u32) -> String {
         read_token_uri(&env, id)
     }
 
-    fn appr(env: Env, owner: Signature, nonce: i128, operator: Identifier, id: i128) {
-        check_owner(&env, &owner.identifier(&env), id);
-        verify_and_consume_nonce(&env, &owner, nonce);
-
-        write_approval(&env, id, operator.clone());
-
-        event::approve(&env, operator, id);
+    /// Number of live tokens.
+    pub fn total_supply(env: Env) -> u32 {
+        read_supply(&env)
     }
 
-    fn appr_all(env: Env, owner: Signature, nonce: i128, operator: Identifier, approved: bool) {
-        verify_and_consume_nonce(&env, &owner, nonce);
-
-        write_approval_all(&env, owner.identifier(&env), operator.clone(), approved);
-        event::approve_all(&env, operator, owner.identifier(&env))
+    pub fn balance(env: Env, owner: Address) -> u32 {
+        read_balance(&env, &owner)
     }
 
-    fn get_appr(env: Env, id: i128) -> Identifier {
-        read_approval(&env, id)
-    }
-
-    fn is_appr(env: Env, owner: Identifier, operator: Identifier) -> bool {
-        read_approval_all(&env, owner, operator)
-    }
-
-    fn balance(env: Env, owner: Identifier) -> i128 {
-        read_balance(&env, owner)
-    }
-
-    fn owner(env: Env, id: i128) -> Identifier {
+    pub fn owner(env: Env, id: u32) -> Option<Address> {
         read_owner(&env, id)
     }
 
-    fn xfer(env: Env, from: Signature, nonce: i128, to: Identifier, id: i128) {
-        check_owner(&env, &from.identifier(&env), id);
-        verify_and_consume_nonce(&env, &from, nonce);
+    /// Mints `id` to `to`. Requires the administrator.
+    pub fn mint(env: Env, to: Address, id: u32) {
+        require_admin(&env);
 
-        write_owner(&env, id, to.clone());
-        write_balance(&env, from.identifier(&env), WriteType::Remove);
-        write_balance(&env, to.clone(), WriteType::Add);
+        if read_owner(&env, id).is_some() {
+            panic!("token already exists");
+        }
 
-        event::transfer(&env, from.identifier(&env), to, id);
-    }
+        create_token(&env, &to, id);
 
-    fn xfer_from(
-        env: Env,
-        spender: Signature,
-        from: Identifier,
-        to: Identifier,
-        nonce: i128,
-        id: i128,
-    ) {
-        check_owner(&env, &from, id);
-        verify_and_consume_nonce(&env, &spender, nonce);
-
-        if spender.identifier(&env) == read_approval(&env, id)
-            || read_approval_all(&env, from.clone(), spender.identifier(&env))
-        {
-            write_approval(&env, id, zero_address(&env));
-
-            write_owner(&env, id, to.clone());
-            write_balance(&env, from.clone(), WriteType::Remove);
-            write_balance(&env, to.clone(), WriteType::Add);
-
-            event::transfer(&env, from, to, id);
-        } else {
-            panic!("not approved")
+        if id >= read_next_id(&env) {
+            write_next_id(&env, id + 1);
         }
     }
 
-    fn mint(env: Env, admin: Signature, nonce: i128, to: Identifier, id: i128) {
-        check_admin(&env, &admin);
-        verify_and_consume_nonce(&env, &admin, nonce);
+    /// Mints the next unused id to `to`, once per address.
+    pub fn mint_next(env: Env, to: Address) {
+        to.require_auth();
 
-        write_balance(&env, to.clone(), WriteType::Add);
-        write_owner(&env, id, to.clone());
-        increment_supply(&env);
+        check_minted(&env, &to);
+        write_minted(&env, &to);
 
-        // Create psuedo randomness.
-        let uri = get_rand_uri(&env);
-        write_token_uri(&env, id, uri);
+        let id = read_next_id(&env);
+        write_next_id(&env, id + 1);
 
-        event::mint(&env, to, id)
+        create_token(&env, &to, id);
     }
 
-    fn mint_next(env: Env) {
-        let to = Identifier::from(env.invoker());
-        check_minted(&env, to.clone());
-        write_minted(&env, to.clone());
+    /// Approves `operator` for one token.
+    pub fn appr(env: Env, owner: Address, operator: Address, id: u32) {
+        owner.require_auth();
+        check_owner(&env, &owner, id);
 
-        let next_id = read_supply(&env) + 1;
+        write_approval(&env, id, &operator);
 
-        write_balance(&env, to.clone(), WriteType::Add);
-        write_owner(&env, next_id, to.clone());
-        increment_supply(&env);
-
-        // Create psuedo randomness.
-        let uri = get_rand_uri(&env);
-        write_token_uri(&env, next_id, uri);
-
-        event::mint(&env, to, next_id)
+        event::approve(&env, &owner, &operator, id);
+        bump_instance(&env);
     }
 
-    fn burn(env: Env, admin: Signature, nonce: i128, id: i128) {
-        check_admin(&env, &admin);
-        verify_and_consume_nonce(&env, &admin, nonce);
+    /// Approves or revokes `operator` for every token `owner` holds.
+    pub fn appr_all(env: Env, owner: Address, operator: Address, approved: bool) {
+        owner.require_auth();
 
-        let from = read_owner(&env, id);
-        write_owner(&env, id, zero_address(&env));
-        write_balance(&env, from.clone(), WriteType::Remove);
+        write_approval_all(&env, &owner, &operator, approved);
 
-        event::burn(&env, from, id);
+        event::approve_all(&env, &owner, &operator, approved);
+        bump_instance(&env);
+    }
+
+    pub fn get_appr(env: Env, id: u32) -> Option<Address> {
+        read_approval(&env, id)
+    }
+
+    pub fn is_appr(env: Env, owner: Address, operator: Address) -> bool {
+        read_approval_all(&env, &owner, &operator)
+    }
+
+    /// Transfers `id` from `from` to `to`.
+    pub fn xfer(env: Env, from: Address, to: Address, id: u32) {
+        from.require_auth();
+        check_owner(&env, &from, id);
+
+        write_owner(&env, id, &to);
+        write_balance(&env, &from, WriteType::Remove);
+        write_balance(&env, &to, WriteType::Add);
+        remove_approval(&env, id);
+
+        event::transfer(&env, &from, &to, id);
+        bump_instance(&env);
+    }
+
+    /// Transfers `id` using an approval granted to `spender`.
+    pub fn xfer_from(env: Env, spender: Address, from: Address, to: Address, id: u32) {
+        spender.require_auth();
+        check_owner(&env, &from, id);
+
+        let approved = read_approval(&env, id)
+            .map(|a| a == spender)
+            .unwrap_or(false)
+            || read_approval_all(&env, &from, &spender);
+
+        if !approved {
+            panic!("not approved");
+        }
+
+        write_owner(&env, id, &to);
+        write_balance(&env, &from, WriteType::Remove);
+        write_balance(&env, &to, WriteType::Add);
+        remove_approval(&env, id);
+
+        event::transfer(&env, &from, &to, id);
+        bump_instance(&env);
+    }
+
+    /// Burns `id`. Requires the administrator.
+    pub fn burn(env: Env, id: u32) {
+        require_admin(&env);
+
+        let from = read_owner(&env, id).expect("token does not exist");
+
+        remove_owner(&env, id);
+        env.storage().persistent().remove(&DataKey::Uri(id));
+        remove_approval(&env, id);
+        write_balance(&env, &from, WriteType::Remove);
+
+        let supply = read_supply(&env).saturating_sub(1);
+        env.storage().instance().set(&DataKey::Supply, &supply);
+
+        event::burn(&env, &from, id);
+        bump_instance(&env);
     }
 }

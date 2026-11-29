@@ -1,83 +1,59 @@
-import { useState, useEffect } from "react";
-import {
-  Account,
-  Contract,
-  Server,
-  TimeoutInfinite,
-  TransactionBuilder,
-  xdr,
-} from "soroban-client";
+import { useEffect, useState } from "react";
+import { xdr } from "@stellar/stellar-sdk";
+import { readValue } from "../utils/contract";
 
 export interface UseContractValueProps {
   address?: string;
-  server?: Server;
-  networkPassphrase?: string;
-  contractId: string;
   func?: string;
-  params?: xdr.ScVal[] | undefined;
+  params?: xdr.ScVal[];
 }
 
 export type UseContractValueType = {
-  data?: xdr.ScVal;
+  data?: unknown;
   loading: boolean;
   error?: Error;
 };
 
+/** Simulates one read-only contract call and decodes the result. */
 export function useContractValue({
   address,
-  server,
-  networkPassphrase,
-  contractId,
   func,
   params,
 }: UseContractValueProps): UseContractValueType {
-  const [data, setData] = useState<xdr.ScVal | undefined>();
+  const [data, setData] = useState<unknown>();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | undefined>();
+  const [error, setError] = useState<Error>();
 
   useEffect(() => {
-    const contract = new Contract(contractId);
+    let active = true;
 
-    async function getContractValue() {
-      if (!address || !contractId || !server || !func) return;
-
-      let account;
-
-      try {
-        account = await server.getAccount(address);
-      } catch (error: any) {
-        setLoading(false);
-        setError(error ? new Error("Account missing.") : error);
-      }
-
-      if (!account) {
-        return;
-      }
-
-      const tx = new TransactionBuilder(
-        new Account(account.id, account.sequence),
-        {
-          fee: "100",
-          networkPassphrase,
-        }
-      )
-        .addOperation(contract.call(func, ...(params || [])))
-        .setTimeout(TimeoutInfinite)
-        .build();
-      const { results } = await server.simulateTransaction(tx);
+    if (!address || !func) {
       setLoading(false);
-
-      if (!results || results.length !== 1) {
-        setError(new Error("Failed to get data."));
-      }
-
-      setData(
-        results && xdr.ScVal.fromXDR(Buffer.from(results[0].xdr, "base64"))
-      );
+      return;
     }
 
-    getContractValue();
-  }, [address]);
+    setLoading(true);
+
+    readValue(func, params)
+      .then((value) => {
+        if (!active) return;
+        setData(value);
+        setError(undefined);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setError(
+          cause instanceof Error ? cause : new Error("Contract read failed")
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [address, func]);
 
   return { data, loading, error };
 }

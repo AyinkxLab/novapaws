@@ -1,31 +1,26 @@
-use soroban_auth::Identifier;
-use soroban_sdk::contracttype;
+use soroban_sdk::{contracttype, Address};
+
+/// Storage keys. Instance entries hold the token-wide state; everything
+/// keyed by an address or a token id lives in persistent storage.
+#[derive(Clone)]
+#[contracttype]
+pub enum DataKey {
+    Admin,
+    Name,
+    Symbol,
+    Supply,
+    NextId,
+    Uri(u32),
+    Owner(u32),
+    Balance(Address),
+    Minted(Address),
+    Approval(u32),
+    ApprovalAll(ApprovalAll),
+}
 
 #[derive(Clone)]
 #[contracttype]
 pub struct ApprovalAll {
-    pub operator: Identifier,
-    pub owner: Identifier,
-}
-
-#[derive(Clone)]
-#[contracttype]
-pub enum ApprovalKey {
-    All(ApprovalAll),
-    ID(i128),
-}
-
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    Balance(Identifier),
-    Nonce(Identifier),
-    Minted(Identifier),
-    Admin,
-    Name,
-    Symbol,
-    Uri(i128),
-    Approval(ApprovalKey),
-    Owner(i128),
-    Supply,
+    pub owner: Address,
+    pub operator: Address,
 }

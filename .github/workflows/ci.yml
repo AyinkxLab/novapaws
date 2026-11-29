@@ -36,8 +36,7 @@ jobs:
         working-directory: contracts
     steps:
       - uses: actions/checkout@v4
-      # Pinned: this contract predates soroban-sdk 1.0 and does not build on newer toolchains.
-      - uses: dtolnay/rust-toolchain@1.70.0
+      - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
@@ -56,3 +55,4 @@ jobs:
           fetch-depth: 0
       - name: Run gitleaks
         run: docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 detect --source=/repo --no-git --redact --verbose
+

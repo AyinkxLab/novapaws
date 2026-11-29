@@ -1,24 +1,23 @@
 # NovaPaws
 
-[![CI](https://github.com/AyinkxLab/novapaws/actions/workflows/ci.yml/badge.svg)](https://github.com/AyinkxLab/novapaws/actions/workflows/ci.yml)
-
 Generative dog NFTs on Stellar, minted by a Soroban smart contract and browsed in a React front end.
 
-The contract is a small non-fungible token: an admin mints tokens to an address, holders transfer or approve them, and every token gets a URI picked from a fixed set of dog portraits at mint time. The front end connects to Freighter, shows the token carousel, and drives the wallet flow.
+The contract is a small non-fungible token: an administrator mints tokens to an address, holders transfer or approve them, and every token gets a URI picked from a fixed set of dog portraits at mint time. The front end connects to Freighter, shows the token carousel, and drives the wallet flow.
 
-> **Status:** this is a hackathon-era codebase that has not been redeployed since the Soroban Futurenet shut down, so the front end does not reach a live contract today. Redeploying the contract and modernising the SDK is tracked in the issue tracker.
+> **Status:** the contract is on a current Soroban SDK and builds against the modern `Address` / `require_auth` API, so it can be deployed to testnet. No live deployment is recorded in this repository yet — set `VITE_CONTRACT_ID` after you deploy.
 
 ## Layout
 
 ```
-contracts/            Soroban NFT contract (Rust, soroban-sdk 0.4.3)
-  src/contract.rs     entry points: mint, mint_next, xfer, appr, burn, metadata
-  src/balance.rs      balances and supply
-  src/metadata.rs     name, symbol, token URI selection
+contracts/            Soroban NFT contract (Rust, soroban-sdk 22)
+  src/contract.rs     entry points: initialize, mint, mint_next, xfer, appr, burn
+  src/balance.rs      balances, supply and the one-mint-per-address guard
+  src/metadata.rs     name, symbol and token URI selection
   src/test.rs         contract tests
 src/                  React front end (Vite, Mantine, Freighter)
   components/         carousel, mint button, wallet menu
-  hooks/              contract reads, wallet context
+  hooks/              contract reads and the wallet context
+  utils/contract.ts   RPC client, read helper and ScVal encoding
 public/images/        the nine portrait images tokens are minted from
 rpc.sh                local Stellar quickstart node for contract development
 ```
@@ -27,25 +26,37 @@ rpc.sh                local Stellar quickstart node for contract development
 
 | Layer | Choice |
 | --- | --- |
-| Contract | Rust, `soroban-sdk` 0.4.3, `soroban-auth` |
-| Front end | React 18, Vite 4, Mantine 5, TypeScript |
-| Chain access | `soroban-client` 0.3, `@stellar/freighter-api` 1.3 |
+| Contract | Rust, `soroban-sdk` 22 |
+| Front end | React 18, Vite 6, Mantine 5, TypeScript |
+| Chain access | `@stellar/stellar-sdk` 17, `@stellar/freighter-api` |
 
 ## Contract interface
 
 | Function | Purpose |
 | --- | --- |
 | `initialize(admin, name, symbol)` | One-time setup; panics if already initialised |
-| `mint(admin, nonce, to, id)` | Admin mints a specific id to an address |
-| `mint_next()` | Caller mints the next id once per address |
-| `xfer(from, nonce, to, id)` | Transfer an owned token |
-| `xfer_from(spender, from, to, nonce, id)` | Transfer using an approval |
-| `appr(owner, nonce, operator, id)` | Approve one operator for one token |
-| `appr_all(owner, nonce, operator, approved)` | Approve an operator for every token |
-| `burn(admin, nonce, id)` | Admin burns a token |
-| `owner(id)`, `balance(owner)`, `token_uri(id)`, `name()`, `symbol()` | Reads |
+| `admin()` / `set_admin(new_admin)` | Read or hand over the administrator role |
+| `mint(to, id)` | Admin mints a specific id |
+| `mint_next(to)` | Mints the next unused id, once per address |
+| `xfer(from, to, id)` | Transfer an owned token |
+| `xfer_from(spender, from, to, id)` | Transfer using an approval |
+| `appr(owner, operator, id)` | Approve one operator for one token |
+| `appr_all(owner, operator, approved)` | Approve or revoke an operator for every token |
+| `burn(id)` | Admin burns a token |
+| `owner(id)` / `balance(address)` / `total_supply()` | Reads |
+| `token_uri(id)` / `name()` / `symbol()` | Metadata |
 
-Each state change takes a nonce and a `Signature`, which the contract verifies before writing.
+Authorisation uses the contract host (`Address::require_auth`), so there is no nonce or signature argument to build by hand. Token ids are `u32`, and `owner` returns an `Option` so a burned or unminted id reads as empty.
+
+## Configuration
+
+Copy `.env.example` to `.env` and set the contract id once the contract is deployed:
+
+```
+VITE_CONTRACT_ID=C...
+VITE_SOROBAN_RPC_URL=https://soroban-testnet.stellar.org
+VITE_NETWORK_PASSPHRASE=Test SDF Network ; September 2015
+```
 
 ## Running it
 
@@ -56,9 +67,10 @@ npm run typecheck    # tsc --noEmit
 npm run build        # production bundle in dist/
 ```
 
-The contract needs a Rust toolchain from the soroban-sdk 0.4.3 era (Rust 1.70 is what CI uses):
+The contract needs a current Rust toolchain plus the wasm target:
 
 ```bash
+rustup target add wasm32-unknown-unknown
 cd contracts
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
@@ -66,7 +78,16 @@ cargo test
 cargo build --target wasm32-unknown-unknown --release
 ```
 
-`rpc.sh` starts a local quickstart node on port 8000 if you want to deploy against a private network.
+Then deploy with the Stellar CLI:
+
+```bash
+stellar contract deploy \
+  --wasm target/wasm32-unknown-unknown/release/novapaws.wasm \
+  --source <your-key> \
+  --network testnet
+```
+
+`rpc.sh` starts a local quickstart node on port 8000 if you would rather deploy against a private network.
 
 ## Checks in CI
 

@@ -1,28 +1,22 @@
 use crate::storage_types::DataKey;
-use soroban_auth::Identifier;
-use soroban_sdk::{BytesN, Env};
+use soroban_sdk::{Address, Env};
 
-pub fn zero_address(env: &Env) -> Identifier {
-    Identifier::Ed25519(BytesN::from_array(env, &[0u8; 32]))
+pub fn read_owner(env: &Env, id: u32) -> Option<Address> {
+    env.storage().persistent().get(&DataKey::Owner(id))
 }
 
-pub fn read_owner(env: &Env, id: i128) -> Identifier {
-    let key = DataKey::Owner(id);
-    match env.storage().get(key) {
-        Some(balance) => balance.unwrap(),
-        None => zero_address(env),
+pub fn write_owner(env: &Env, id: u32, owner: &Address) {
+    env.storage().persistent().set(&DataKey::Owner(id), owner);
+}
+
+pub fn remove_owner(env: &Env, id: u32) {
+    env.storage().persistent().remove(&DataKey::Owner(id));
+}
+
+/// Panics unless `auth` currently owns token `id`.
+pub fn check_owner(env: &Env, auth: &Address, id: u32) {
+    match read_owner(env, id) {
+        Some(owner) if &owner == auth => {}
+        _ => panic!("not the owner for this token"),
     }
-}
-
-pub fn write_owner(env: &Env, id: i128, owner: Identifier) {
-    let key = DataKey::Owner(id);
-    env.storage().set(key, owner);
-}
-
-pub fn check_owner(env: &Env, auth: &Identifier, id: i128) {
-    assert!(
-        auth == &read_owner(env, id),
-        "not the owner for token {}",
-        id
-    );
 }

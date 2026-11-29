@@ -1,18 +1,6 @@
-import { useState, useEffect } from "react";
-import {
-  Account,
-  Contract,
-  Server,
-  TimeoutInfinite,
-  TransactionBuilder,
-  xdr,
-} from "soroban-client";
-import {
-  bigNumberToI128,
-  scValToAccountString,
-  scValToString,
-} from "../utils/convert";
-import BigNumber from "bignumber.js";
+import { useEffect, useState } from "react";
+import { readValue, u32ScVal } from "../utils/contract";
+import { toStringValue } from "../utils/convert";
 
 export type TokenValuesType = {
   owner: string;
@@ -21,119 +9,69 @@ export type TokenValuesType = {
   name: string;
 };
 
-export interface UseTokenValueProps {
-  address?: string;
-  server?: Server;
-  networkPassphrase?: string;
-  contractId: string;
-}
-
 export type UseTokenValuesType = {
   data?: TokenValuesType[];
   loading: boolean;
   error?: Error;
 };
 
+const MAX_TOKENS = 500;
+
 const getNameFromUri = (uri: string) => {
   const name = uri.replace("images/", "").replace(".png", "");
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 
-export function useTokenValues({
-  address,
-  server,
-  networkPassphrase,
-  contractId,
-}: UseTokenValueProps): UseTokenValuesType {
-  const [data, setData] = useState<TokenValuesType[] | undefined>();
+/** Walks the token ids until the contract stops returning an owner. */
+export function useTokenValues(
+  address?: string
+): UseTokenValuesType {
+  const [data, setData] = useState<TokenValuesType[]>();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | undefined>();
+  const [error, setError] = useState<Error>();
 
   useEffect(() => {
-    const contract = new Contract(contractId);
+    let active = true;
 
-    async function getTokenData(
-      tokenId: number
-    ): Promise<TokenValuesType | Error> {
-      if (!address || !contractId || !server)
-        return new Error("Invalid configuration.");
+    async function load() {
+      const tokens: TokenValuesType[] = [];
 
-      const account = await server.getAccount(address);
-      let tx = new TransactionBuilder(
-        new Account(account.id, account.sequence),
-        {
-          fee: "100",
-          networkPassphrase,
-        }
-      )
-        .addOperation(
-          contract.call("token_uri", bigNumberToI128(new BigNumber(tokenId)))
-        )
-        .setTimeout(TimeoutInfinite)
-        .build();
+      for (let id = 1; id <= MAX_TOKENS; id++) {
+        const owner = await readValue("owner", [u32ScVal(id)]);
 
-      const uriResponse = await server.simulateTransaction(tx);
-
-      if (!uriResponse.results || uriResponse.results.length !== 1) {
-        return new Error("Failed to get URI data.");
-      }
-
-      const uri = scValToString(
-        xdr.ScVal.fromXDR(Buffer.from(uriResponse.results[0].xdr, "base64"))
-      );
-
-      if (!uri) {
-        return new Error("Failed to convert URI data.");
-      }
-
-      tx = new TransactionBuilder(new Account(account.id, account.sequence), {
-        fee: "100",
-        networkPassphrase,
-      })
-        .addOperation(
-          contract.call("owner", bigNumberToI128(new BigNumber(tokenId)))
-        )
-        .setTimeout(TimeoutInfinite)
-        .build();
-
-      const ownerResponse = await server.simulateTransaction(tx);
-
-      if (!ownerResponse.results || ownerResponse.results.length !== 1) {
-        return new Error("Failed to get owner data.");
-      }
-
-      const owner = scValToAccountString(
-        xdr.ScVal.fromXDR(Buffer.from(ownerResponse.results[0].xdr, "base64"))
-      );
-
-      if (!owner) {
-        return new Error("Failed to convert owner data.");
-      }
-
-      return { owner, uri, id: tokenId, name: getNameFromUri(uri) };
-    }
-
-    async function getAllTokens() {
-      let results = new Array<TokenValuesType>();
-
-      for (let i = 1; ; ++i) {
-        const result = await getTokenData(i);
-        if (result instanceof Error) {
-          if (i === 1) {
-            setError(new Error("Could not retrieve token data."));
-          }
-
+        if (typeof owner !== "string") {
           break;
         }
 
-        results = results.concat(result);
+        const uri = toStringValue(await readValue("token_uri", [u32ScVal(id)]));
+
+        tokens.push({ owner, uri, id, name: getNameFromUri(uri) });
       }
 
-      setData(results);
-      setLoading(false);
+      return tokens;
     }
 
-    getAllTokens();
+    setLoading(true);
+
+    load()
+      .then((tokens) => {
+        if (!active) return;
+        setData(tokens);
+        setError(undefined);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setError(
+          cause instanceof Error ? cause : new Error("Could not read tokens")
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [address]);
 
   return { data, loading, error };
