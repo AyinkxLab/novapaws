@@ -1,5 +1,7 @@
 # NovaPaws
 
+[![CI](https://github.com/AyinkxLab/novapaws/actions/workflows/ci.yml/badge.svg)](https://github.com/AyinkxLab/novapaws/actions/workflows/ci.yml)
+
 Generative dog NFTs on Stellar, minted by a Soroban smart contract and browsed in a React front end.
 
 The contract is a small non-fungible token: an admin mints tokens to an address, holders transfer or approve them, and every token gets a URI picked from a fixed set of dog portraits at mint time. The front end connects to Freighter, shows the token carousel, and drives the wallet flow.
