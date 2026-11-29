@@ -18,6 +18,8 @@ export function SorobanLogo() {
       className={classes.logo}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      focusable="false"
     >
       <path
         d="M27.4899 51.5401L60.4386 75.455C52.9645 79.7192 42.1089 79.3509 35.2189 74.35L11.8135 57.3619C9.59862 55.7542 9.59862 53.1478 11.8135 51.5401C16.1424 48.3981 23.161 48.3981 27.4899 51.5401Z"

@@ -59,24 +59,32 @@ export function Footer() {
         </Group>
         <Group spacing={0} className={classes.links} position="right" noWrap>
           <ActionIcon
+            component="a"
+            href="https://alt.ug/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Altug's website"
             size="lg"
-            onClick={() => window.open("https://alt.ug/", "_blank")}
           >
             <IconWorld size={18} stroke={1.5} />
           </ActionIcon>
           <ActionIcon
+            component="a"
+            href="https://github.com/AyinkxLab/novapaws/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="GitHub"
             size="lg"
-            onClick={() =>
-              window.open("https://github.com/AyinkxLab/novapaws/", "_blank")
-            }
           >
             <IconBrandGithub size={18} stroke={1.5} />
           </ActionIcon>
           <ActionIcon
+            component="a"
+            href="https://twitter.com/AyinkxLab/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Twitter"
             size="lg"
-            onClick={() =>
-              window.open("https://twitter.com/AyinkxLab/", "_blank")
-            }
           >
             <IconBrandTwitter size={18} stroke={1.5} />
           </ActionIcon>
