@@ -63,7 +63,11 @@ export function InitialPage() {
   return (
     <div className={classes.page}>
       <div className={classes.logoContainer}>
-        <img src="/images/logo.png" className={classes.logo} />
+        <img
+          src="/images/logo.png"
+          className={classes.logo}
+          alt={`${APP_NAME} Logo`}
+        />
         <p className={classes.logoText}>{APP_NAME}</p>
       </div>
       <p>NFTs on Stellar Chain using Soroban network.</p>
