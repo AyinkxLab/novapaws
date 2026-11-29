@@ -192,6 +192,8 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         verify_and_consume_nonce(&env, &admin, nonce);
 
         let from = read_owner(&env, id);
+        assert!(from != zero_address(&env), "token does not exist");
+
         write_owner(&env, id, zero_address(&env));
         write_balance(&env, from.clone(), WriteType::Remove);
 

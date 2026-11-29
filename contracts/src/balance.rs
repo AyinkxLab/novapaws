@@ -16,7 +16,10 @@ pub fn write_balance(env: &Env, owner: Identifier, write_type: WriteType) {
 
     match write_type {
         WriteType::Add => env.storage().set(key, balance + 1),
-        WriteType::Remove => env.storage().set(key, balance - 1),
+        WriteType::Remove => {
+            assert!(balance > 0, "balance is zero");
+            env.storage().set(key, balance - 1)
+        }
     }
 }
 

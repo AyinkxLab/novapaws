@@ -104,6 +104,34 @@ fn test_burn() {
 }
 
 #[test]
+#[should_panic(expected = "token does not exist")]
+fn test_burn_unknown_id() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+
+    token.initialize(&admin_id);
+    token.burn(&admin, &999);
+}
+
+#[test]
+#[should_panic(expected = "token does not exist")]
+fn test_burn_twice() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user = generate_keypair();
+    let user_id = to_ed25519(&env, &user);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user_id, &1);
+    token.burn(&admin, &1);
+    token.burn(&admin, &1);
+}
+
+#[test]
 fn test_xfer() {
     let (env, token) = Token::create();
 
