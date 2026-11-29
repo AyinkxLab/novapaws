@@ -5,7 +5,8 @@ use crate::owner::zero_address;
 use crate::testutils::{to_ed25519, Token, TOKEN_NAME, TOKEN_SYMBOL};
 use ed25519_dalek::Keypair;
 use rand::thread_rng;
-use soroban_sdk::testutils::Accounts;
+use soroban_sdk::testutils::{Accounts, Events};
+use soroban_sdk::{RawVal, TryFromVal};
 
 fn generate_keypair() -> Keypair {
     Keypair::generate(&mut thread_rng())
@@ -202,7 +203,7 @@ fn test_xfer_from_appr_all() {
     assert_eq!(token.nonce(&admin_id), 1);
     assert_eq!(token.owner(&1), user1_id);
 
-    token.appr_all(&user1, &user3_id);
+    token.appr_all(&user1, &user3_id, true);
     assert!(token.is_appr(&user1_id, &user3_id));
 
     token.xfer_from(&user3, &user1_id, &user2_id, &1);
@@ -211,6 +212,43 @@ fn test_xfer_from_appr_all() {
     assert_eq!(token.nonce(&admin_id), 1);
     assert_eq!(token.owner(&1), user2_id);
     assert_eq!(token.get_appr(&1), zero_address(&env));
+}
+
+#[test]
+fn test_appr_all_revoke_emits_distinct_event() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let user1 = generate_keypair();
+    let user3 = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user1_id = to_ed25519(&env, &user1);
+    let user3_id = to_ed25519(&env, &user3);
+
+    token.initialize(&admin_id);
+
+    token.appr_all(&user1, &user3_id, true);
+    assert!(token.is_appr(&user1_id, &user3_id));
+    let approved_events = env.events().all();
+    let approved_data = approved_events
+        .get(approved_events.len() - 1)
+        .unwrap()
+        .unwrap()
+        .2;
+
+    token.appr_all(&user1, &user3_id, false);
+    assert!(!token.is_appr(&user1_id, &user3_id));
+    let revoked_events = env.events().all();
+    let revoked_data = revoked_events
+        .get(revoked_events.len() - 1)
+        .unwrap()
+        .unwrap()
+        .2;
+
+    let (_, approved_flag) = <(RawVal, bool)>::try_from_val(&env, approved_data).unwrap();
+    let (_, revoked_flag) = <(RawVal, bool)>::try_from_val(&env, revoked_data).unwrap();
+    assert!(approved_flag);
+    assert!(!revoked_flag);
 }
 
 #[test]

@@ -98,7 +98,7 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         verify_and_consume_nonce(&env, &owner, nonce);
 
         write_approval_all(&env, owner.identifier(&env), operator.clone(), approved);
-        event::approve_all(&env, operator, owner.identifier(&env))
+        event::approve_all(&env, operator, owner.identifier(&env), approved)
     }
 
     fn get_appr(env: Env, id: i128) -> Identifier {

@@ -86,7 +86,7 @@ impl Token {
         NonFungibleTokenClient::new(&self.env, &self.contract_id).appr(&auth, &nonce, operator, id);
     }
 
-    pub fn appr_all(&self, owner: &Keypair, operator: &Identifier) {
+    pub fn appr_all(&self, owner: &Keypair, operator: &Identifier, approved: bool) {
         let owner_id = to_ed25519(&self.env, owner);
         let nonce = self.nonce(&owner_id);
 
@@ -103,7 +103,7 @@ impl Token {
         });
 
         NonFungibleTokenClient::new(&self.env, &self.contract_id)
-            .appr_all(&auth, &nonce, operator, &true);
+            .appr_all(&auth, &nonce, operator, &approved);
     }
 
     pub fn xfer(&self, from: &Keypair, to: &Identifier, id: &i128) {

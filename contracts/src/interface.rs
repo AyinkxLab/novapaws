@@ -50,7 +50,7 @@ pub trait NonFungibleTokenTrait {
     );
 
     /// If "approved", allows "operator" to manage all tokens of "owner"
-    /// Emit event with topics = ["appr_all", operator: Identifier], data = [owner: Identifier]
+    /// Emit event with topics = ["appr_all", operator: Identifier], data = [owner: Identifier, approved: bool]
     fn appr_all(
         env: soroban_sdk::Env,
         owner: soroban_auth::Signature,

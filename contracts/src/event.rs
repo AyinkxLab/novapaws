@@ -26,7 +26,7 @@ pub(crate) fn approve(e: &Env, operator: Identifier, id: i128) {
     e.events().publish(topics, id);
 }
 
-pub(crate) fn approve_all(e: &Env, operator: Identifier, owner: Identifier) {
+pub(crate) fn approve_all(e: &Env, operator: Identifier, owner: Identifier, approved: bool) {
     let topics = (symbol!("appr_all"), operator);
-    e.events().publish(topics, owner);
+    e.events().publish(topics, (owner, approved));
 }
