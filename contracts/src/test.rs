@@ -44,6 +44,26 @@ fn test_mint() {
 }
 
 #[test]
+fn test_token_uri_depends_on_id_in_same_ledger() {
+    let (env, token) = Token::create();
+
+    let admin = generate_keypair();
+    let admin_id = to_ed25519(&env, &admin);
+    let user1 = generate_keypair();
+    let user1_id = to_ed25519(&env, &user1);
+    let user2 = generate_keypair();
+    let user2_id = to_ed25519(&env, &user2);
+
+    token.initialize(&admin_id);
+    token.mint(&admin, &user1_id, &1);
+    token.mint(&admin, &user2_id, &2);
+
+    // Both mints happen in the same ledger, so the timestamp cannot be what
+    // selects the image.
+    assert!(token.token_uri(&1) != token.token_uri(&2));
+}
+
+#[test]
 fn test_mint_next() {
     let (env, token) = Token::create();
 

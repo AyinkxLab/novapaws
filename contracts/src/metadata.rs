@@ -31,10 +31,13 @@ pub fn write_token_uri(env: &Env, id: i128, uri: Bytes) {
     env.storage().set(key, uri)
 }
 
-pub fn get_rand_uri(env: &Env) -> Bytes {
+// The image is a deterministic function of the token id. The contract has no
+// on-chain randomness, and deriving it from the ledger timestamp let the
+// minter pick the image by choosing when to submit.
+pub fn get_uri(env: &Env, id: i128) -> Bytes {
     to_bytes(
         env,
-        match env.ledger().timestamp() % 9 {
+        match id.rem_euclid(9) {
             0 => NftURIs::Bacon.value(),
             1 => NftURIs::Bailey.value(),
             2 => NftURIs::Coco.value(),

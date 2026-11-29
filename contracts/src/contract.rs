@@ -6,7 +6,7 @@ use crate::balance::{
 use crate::event;
 use crate::interface::{NonFungibleTokenTrait, WriteType};
 use crate::metadata::{
-    get_rand_uri, read_name, read_symbol, read_token_uri, write_name, write_symbol, write_token_uri,
+    get_uri, read_name, read_symbol, read_token_uri, write_name, write_symbol, write_token_uri,
 };
 use crate::owner::{check_owner, read_owner, write_owner, zero_address};
 use crate::storage_types::DataKey;
@@ -162,8 +162,8 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         write_owner(&env, id, to.clone());
         increment_supply(&env);
 
-        // Create psuedo randomness.
-        let uri = get_rand_uri(&env);
+        // The image is fixed by the id, not by anything the minter controls.
+        let uri = get_uri(&env, id);
         write_token_uri(&env, id, uri);
 
         event::mint(&env, to, id)
@@ -180,8 +180,8 @@ impl NonFungibleTokenTrait for NonFungibleToken {
         write_owner(&env, next_id, to.clone());
         increment_supply(&env);
 
-        // Create psuedo randomness.
-        let uri = get_rand_uri(&env);
+        // The image is fixed by the id, not by anything the minter controls.
+        let uri = get_uri(&env, next_id);
         write_token_uri(&env, next_id, uri);
 
         event::mint(&env, to, next_id)
