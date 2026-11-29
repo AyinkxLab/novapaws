@@ -5,6 +5,7 @@ import { TokenCarousel } from "../interface/TokenCarousel";
 import { TokenCard } from "../interface/TokenCard";
 import { createStyles } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
+import { useEffect } from "react";
 
 const useStyles = createStyles({
   page: {
@@ -23,12 +24,10 @@ export function AfterMintPage() {
 
   const { address, networkDetails, server } = useWalletContext();
 
-  if (!address) return null;
-
   const [savedToken, setSavedToken] = useLocalStorage<
     TokenValuesType | undefined
   >({
-    key: address,
+    key: address ?? "novapaws-last-token",
     defaultValue: undefined,
   });
 
@@ -39,20 +38,20 @@ export function AfterMintPage() {
     networkPassphrase: networkDetails?.networkPassphrase,
   });
 
+  const userToken =
+    savedToken ?? data?.find((token) => token.owner === address);
+
+  useEffect(() => {
+    if (!savedToken && userToken) {
+      setSavedToken(userToken);
+    }
+  }, [savedToken, userToken, setSavedToken]);
+
+  if (!address) return null;
+
   if (!savedToken && loading) return <h1>Loading your token...</h1>;
 
   if (!savedToken && error) return <h1>Failed to load tokens.</h1>;
-
-  let userToken: TokenValuesType | undefined = savedToken;
-
-  if (data) {
-    data?.forEach((token) => {
-      if (token.owner === address) {
-        userToken = token;
-        savedToken || setSavedToken(token);
-      }
-    });
-  }
 
   if (!userToken) return <h1>Failed to load your token.</h1>;
 
