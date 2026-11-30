@@ -16,7 +16,8 @@ export const server = new rpc.Server(RPC_URL, { allowHttp: true });
 // Simulation only needs a syntactically valid source account.
 const READ_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
-export const addressScVal = (value: string) => new Address(value).toScVal();
+export const addressScVal = (value: string) =>
+  new Address(value).toScVal();
 
 export const u32ScVal = (value: number) =>
   nativeToScVal(value, { type: "u32" });

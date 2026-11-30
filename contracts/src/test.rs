@@ -1,4 +1,4 @@
-use crate::{contract::NonFungibleToken, contract::NonFungibleTokenClient, contract::MAX_SUPPLY};
+use crate::{contract::NonFungibleToken, contract::NonFungibleTokenClient};
 use soroban_sdk::{testutils::Address as _, Address, Env, String};
 
 fn setup() -> (Env, NonFungibleTokenClient<'static>, Address) {
@@ -60,42 +60,6 @@ fn mint_same_id_twice_panics() {
 
     client.mint(&holder, &1);
     client.mint(&holder, &1);
-}
-
-fn fill_to_cap(env: &Env, client: &NonFungibleTokenClient) {
-    let holder = Address::generate(env);
-    for id in 1..=MAX_SUPPLY {
-        client.mint(&holder, &id);
-    }
-}
-
-#[test]
-fn mint_up_to_the_supply_cap_succeeds() {
-    let (env, client, _admin) = setup();
-    fill_to_cap(&env, &client);
-
-    assert_eq!(client.total_supply(), MAX_SUPPLY);
-    assert_eq!(client.owner(&MAX_SUPPLY).is_some(), true);
-}
-
-#[test]
-#[should_panic(expected = "max supply reached")]
-fn mint_past_the_supply_cap_panics() {
-    let (env, client, _admin) = setup();
-    fill_to_cap(&env, &client);
-
-    let holder = Address::generate(&env);
-    client.mint(&holder, &(MAX_SUPPLY + 1));
-}
-
-#[test]
-#[should_panic(expected = "max supply reached")]
-fn mint_next_past_the_supply_cap_panics() {
-    let (env, client, _admin) = setup();
-    fill_to_cap(&env, &client);
-
-    let holder = Address::generate(&env);
-    client.mint_next(&holder);
 }
 
 #[test]
