@@ -18,6 +18,9 @@ use soroban_sdk::{contract, contractimpl, Address, Env, String};
 const TTL_THRESHOLD: u32 = 17_280;
 const TTL_EXTEND_TO: u32 = 518_400;
 
+/// Total number of tokens the contract will ever mint.
+pub const MAX_SUPPLY: u32 = 100;
+
 #[contract]
 pub struct NonFungibleToken;
 
@@ -112,6 +115,7 @@ impl NonFungibleToken {
     /// Mints `id` to `to`. Requires the administrator.
     pub fn mint(env: Env, to: Address, id: u32) {
         require_admin(&env);
+        assert!(read_supply(&env) < MAX_SUPPLY, "max supply reached");
 
         if read_owner(&env, id).is_some() {
             panic!("token already exists");
@@ -127,6 +131,7 @@ impl NonFungibleToken {
     /// Mints the next unused id to `to`, once per address.
     pub fn mint_next(env: Env, to: Address) {
         to.require_auth();
+        assert!(read_supply(&env) < MAX_SUPPLY, "max supply reached");
 
         check_minted(&env, &to);
         write_minted(&env, &to);

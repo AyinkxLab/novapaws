@@ -2,7 +2,6 @@ import { Button } from "@mantine/core";
 import { signTransaction } from "@stellar/freighter-api";
 import { useState } from "react";
 import {
-  Account,
   BASE_FEE,
   Contract,
   TransactionBuilder,
