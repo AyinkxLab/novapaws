@@ -1,5 +1,8 @@
 use crate::{contract::NonFungibleToken, contract::NonFungibleTokenClient};
-use soroban_sdk::{testutils::Address as _, Address, Env, String};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger as _},
+    Address, Env, String,
+};
 
 fn setup() -> (Env, NonFungibleTokenClient<'static>, Address) {
     let env = Env::default();
@@ -50,6 +53,19 @@ fn mint_sets_owner_balance_and_uri() {
     assert_eq!(client.balance(&holder), 1);
     assert_eq!(client.total_supply(), 1);
     assert!(!client.token_uri(&7).is_empty());
+}
+
+#[test]
+fn token_uri_depends_only_on_the_token_id() {
+    let (env, client, _admin) = setup();
+    let holder = Address::generate(&env);
+
+    client.mint(&holder, &1);
+    let uri = client.token_uri(&1);
+
+    // The image must not move with the ledger the mint landed in.
+    env.ledger().set_sequence_number(env.ledger().sequence() + 100);
+    assert_eq!(client.token_uri(&1), uri);
 }
 
 #[test]

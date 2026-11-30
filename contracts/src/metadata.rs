@@ -40,10 +40,11 @@ pub fn write_token_uri(env: &Env, id: u32, uri: &String) {
     env.storage().persistent().set(&DataKey::Uri(id), uri);
 }
 
-/// Picks a portrait from the ledger sequence and the token id.
+/// Picks a portrait from the token id alone.
 ///
-/// This is deliberately cheap and predictable; it is metadata, not a draw.
+/// Deriving it from the ledger let the minter choose the image by choosing
+/// when to submit, so the id is the only input.
 pub fn uri_for(env: &Env, id: u32) -> String {
-    let index = (env.ledger().sequence() + id) % URIS.len() as u32;
+    let index = id % URIS.len() as u32;
     String::from_str(env, URIS[index as usize])
 }
