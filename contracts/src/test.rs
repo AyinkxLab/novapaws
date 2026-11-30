@@ -1,6 +1,4 @@
-use crate::{
-    contract::NonFungibleToken, contract::NonFungibleTokenClient, contract::MAX_SUPPLY,
-};
+use crate::{contract::NonFungibleToken, contract::NonFungibleTokenClient, contract::MAX_SUPPLY};
 use soroban_sdk::{
     testutils::{Address as _, Ledger as _},
     Address, Env, String,
