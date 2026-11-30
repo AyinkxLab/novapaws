@@ -1,4 +1,4 @@
-import { Button, Text } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { useWalletContext } from "../../hooks/useWalletContext";
 
 interface ConnectWalletProps {
@@ -6,22 +6,15 @@ interface ConnectWalletProps {
 }
 
 export default function WalletButton({ className }: ConnectWalletProps) {
-  const { address, error, connect } = useWalletContext();
+  const { address, connect } = useWalletContext();
   return (
-    <>
-      <Button
-        onClick={async () => !address && (await connect())}
-        className={className}
-      >
-        {address
-          ? `${address.slice(0, 4)}...${address.slice(-4)}`
-          : "Connect Wallet"}
-      </Button>
-      {error && (
-        <Text size="xs" c="red" role="alert" mt={4}>
-          {error}
-        </Text>
-      )}
-    </>
+    <Button
+      onClick={async () => !address && (await connect())}
+      className={className}
+    >
+      {address
+        ? `${address.slice(0, 4)}...${address.slice(-4)}`
+        : "Connect Wallet"}
+    </Button>
   );
 }

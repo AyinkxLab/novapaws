@@ -23,7 +23,9 @@ const getNameFromUri = (uri: string) => {
 };
 
 /** Walks the token ids until the contract stops returning an owner. */
-export function useTokenValues(address?: string): UseTokenValuesType {
+export function useTokenValues(
+  address?: string
+): UseTokenValuesType {
   const [data, setData] = useState<TokenValuesType[]>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error>();
