@@ -64,7 +64,8 @@ fn token_uri_depends_only_on_the_token_id() {
     let uri = client.token_uri(&1);
 
     // The image must not move with the ledger the mint landed in.
-    env.ledger().set_sequence_number(env.ledger().sequence() + 100);
+    env.ledger()
+        .set_sequence_number(env.ledger().sequence() + 100);
     assert_eq!(client.token_uri(&1), uri);
 }
 
