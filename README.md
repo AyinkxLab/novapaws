@@ -103,6 +103,8 @@ Every push and pull request runs three jobs: TypeScript type check plus producti
 
 Issues are labelled by area and difficulty; `good first issue` marks the ones that do not need contract or wallet knowledge.
 
+Everyone who has contributed is listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
