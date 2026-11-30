@@ -92,7 +92,7 @@ fn mint_up_to_the_supply_cap_succeeds() {
     fill_to_cap(&env, &client);
 
     assert_eq!(client.total_supply(), MAX_SUPPLY);
-    assert_eq!(client.owner(&MAX_SUPPLY).is_some(), true);
+    assert!(client.owner(&MAX_SUPPLY).is_some());
 }
 
 #[test]
