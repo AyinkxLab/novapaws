@@ -43,6 +43,7 @@ const useStyles = createStyles((theme) => ({
     fontSize: 11,
   },
   title: {
+    maxWidth: 560,
     fontSize: 58,
     lineHeight: 1.02,
     letterSpacing: "-0.03em",
@@ -76,7 +77,6 @@ const useStyles = createStyles((theme) => ({
     }`,
     boxShadow: theme.shadows.xl,
   },
-  tileImage: { width: "100%", height: "100%", objectFit: "cover" },
   stats: { gap: 28, marginTop: 8 },
   statValue: { fontSize: 20, fontWeight: 800, lineHeight: 1.1 },
   statLabel: { fontSize: 12, textTransform: "uppercase", letterSpacing: "0.08em" },
@@ -91,22 +91,49 @@ function HeroArt() {
     <div className={classes.collage}>
       <Paper
         className={classes.tile}
-        sx={{ width: "70%", height: "78%", left: 0, top: 0, zIndex: 1 }}
-      >
-        <img src={asset("marley.png")} alt="Marley, a NovaPaws dog" className={classes.tileImage} />
-      </Paper>
+        role="img"
+        aria-label="Marley, a NovaPaws dog"
+        sx={{
+          width: "70%",
+          height: "78%",
+          left: 0,
+          top: 0,
+          zIndex: 1,
+          backgroundImage: `url(${asset("marley.png")})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
       <Paper
         className={classes.tile}
-        sx={{ width: "46%", height: "46%", right: 0, top: "8%", zIndex: 2 }}
-      >
-        <img src={asset("coco.png")} alt="Coco, a NovaPaws dog" className={classes.tileImage} />
-      </Paper>
+        role="img"
+        aria-label="Coco, a NovaPaws dog"
+        sx={{
+          width: "46%",
+          height: "46%",
+          right: 0,
+          top: "8%",
+          zIndex: 2,
+          backgroundImage: `url(${asset("coco.png")})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
       <Paper
         className={classes.tile}
-        sx={{ width: "52%", height: "42%", right: 0, bottom: 0, zIndex: 3 }}
-      >
-        <img src={asset("noir.png")} alt="Noir, a NovaPaws dog" className={classes.tileImage} />
-      </Paper>
+        role="img"
+        aria-label="Noir, a NovaPaws dog"
+        sx={{
+          width: "52%",
+          height: "42%",
+          right: 0,
+          bottom: 0,
+          zIndex: 3,
+          backgroundImage: `url(${asset("noir.png")})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
       <Badge
         size="lg"
         radius="xl"
@@ -170,13 +197,13 @@ export function InitialPage() {
           </Badge>
 
           <Title className={classes.title}>
-            Adopt a one-of-one <br />
+            Adopt your <br />
             <span className={classes.gradient}>NovaPaw</span>
           </Title>
 
           <Text color="dimmed" className={classes.lead}>
-            Nine hand-drawn dogs, one Soroban contract. Connect Freighter and
-            mint your own on-chain NFT — no marketplace, no bidding, just your
+            Nine hand-drawn dogs, one Soroban contract. Mint a one-of-one NFT
+            with your Freighter wallet — no marketplace, no bidding, just your
             wallet and a very good dog.
           </Text>
 
