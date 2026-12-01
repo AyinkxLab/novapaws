@@ -1,3 +1,4 @@
+import { Group, Loader, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useContractValue } from "../hooks/useContractValue";
 import { useWalletContext } from "../hooks/useWalletContext";
@@ -31,7 +32,16 @@ export function MainPage() {
     return <InitialPage />;
   }
 
-  if (balance.loading) return <h1>Loading...</h1>;
+  if (balance.loading) {
+    return (
+      <Stack align="center" spacing="sm" py={80}>
+        <Loader />
+        <Group>
+          <Text color="dimmed">Reading your balance from the contract…</Text>
+        </Group>
+      </Stack>
+    );
+  }
 
   if (!funded && !minted && balance.error) {
     return <FundPage address={address} handleFunded={handleFunded} />;

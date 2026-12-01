@@ -1,4 +1,4 @@
-import { createStyles, Paper, Title } from "@mantine/core";
+import { AspectRatio, Badge, Group, Text, createStyles } from "@mantine/core";
 
 export type TokenDataType = {
   uri: string;
@@ -9,30 +9,34 @@ export type TokenDataType = {
 
 const useStyles = createStyles((theme) => ({
   card: {
-    height: 400,
-    width: 400,
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    backgroundSize: "cover",
-    backgroundPosition: "center",
+    position: "relative",
+    overflow: "hidden",
+    borderRadius: theme.radius.lg,
+    border: `1px solid ${
+      theme.colorScheme === "dark"
+        ? "rgba(255,255,255,0.08)"
+        : "rgba(17,17,26,0.08)"
+    }`,
+    backgroundColor:
+      theme.colorScheme === "dark" ? "rgba(255,255,255,0.02)" : theme.white,
+    transition: "transform 160ms ease, box-shadow 160ms ease",
+    "&:hover": {
+      transform: "translateY(-3px)",
+      boxShadow: theme.shadows.lg,
+    },
   },
-
-  title: {
-    fontFamily: `Greycliff CF, ${theme.fontFamily}`,
-    fontWeight: 900,
-    color: theme.white,
-    lineHeight: 1.2,
-    fontSize: 9.5,
-    marginTop: theme.spacing.xs,
-  },
-
-  id: {
-    color: theme.white,
-    display: "flex",
-    justifyContent: "space-between",
+  image: {
+    display: "block",
     width: "100%",
+    height: "100%",
+    objectFit: "cover",
+  },
+  body: {
+    padding: "10px 12px",
+  },
+  owner: {
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+    fontSize: 11,
   },
 }));
 
@@ -40,22 +44,25 @@ export function TokenCard({ uri, owner, id, name }: TokenDataType) {
   const { classes } = useStyles();
 
   return (
-    <Paper
-      shadow="md"
-      p="xl"
-      radius="md"
-      sx={{ backgroundImage: `url(${uri})` }}
-      className={classes.card}
-    >
-      <div>
-        <Title order={3} className={classes.title}>
-          {owner}
-        </Title>
-      </div>
-      <div className={classes.id}>
-        {typeof id == "number" ? <p>{`Token No: ${id}`}</p> : <p>{id}</p>}
-        {<p>{name}</p>}
-      </div>
-    </Paper>
+    <div className={classes.card}>
+      <AspectRatio ratio={1}>
+        <img src={uri} alt={name ? `${name}, a NovaPaws dog` : "NovaPaws dog"} className={classes.image} />
+      </AspectRatio>
+      <Group position="apart" className={classes.body} noWrap>
+        <Text weight={700} size="sm">
+          {name ?? (typeof id === "number" ? `Token #${id}` : id)}
+        </Text>
+        {typeof id === "number" ? (
+          <Badge size="xs" variant="light">
+            #{id}
+          </Badge>
+        ) : null}
+        {owner ? (
+          <Text className={classes.owner} color="dimmed">
+            {owner.slice(0, 4)}…{owner.slice(-4)}
+          </Text>
+        ) : null}
+      </Group>
+    </div>
   );
 }

@@ -1,29 +1,27 @@
-import { Carousel } from "@mantine/carousel";
+import { SimpleGrid } from "@mantine/core";
 import { TokenCard, TokenDataType } from "./TokenCard";
 
 export interface TokenCarouselProps {
   tokens: TokenDataType[] | undefined;
+  cols?: number;
 }
 
-export function TokenCarousel({ tokens }: TokenCarouselProps) {
-  if (!Array.isArray(tokens)) return null;
-
-  const slides = tokens.map((token) => (
-    <Carousel.Slide key={token.id}>
-      <TokenCard {...token} />
-    </Carousel.Slide>
-  ));
+// Name kept for the existing call sites; the layout is a responsive grid.
+export function TokenCarousel({ tokens, cols = 3 }: TokenCarouselProps) {
+  if (!Array.isArray(tokens) || tokens.length === 0) return null;
 
   return (
-    <Carousel
-      slideSize="25%"
-      breakpoints={[{ maxWidth: "sm", slideSize: "100%", slideGap: 1 }]}
-      slideGap="xl"
-      align="start"
-      slidesToScroll={1}
-      containScroll="trimSnaps"
+    <SimpleGrid
+      cols={cols}
+      spacing="lg"
+      breakpoints={[
+        { maxWidth: "md", cols: Math.min(cols, 2) },
+        { maxWidth: "xs", cols: 1 },
+      ]}
     >
-      {slides}
-    </Carousel>
+      {tokens.map((token) => (
+        <TokenCard key={`${token.id}-${token.uri}`} {...token} />
+      ))}
+    </SimpleGrid>
   );
 }

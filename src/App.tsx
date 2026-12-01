@@ -1,7 +1,8 @@
 import {
-  MantineProvider,
-  ColorSchemeProvider,
   ColorScheme,
+  ColorSchemeProvider,
+  Container,
+  MantineProvider,
   createStyles,
 } from "@mantine/core";
 import { useColorScheme, useLocalStorage } from "@mantine/hooks";
@@ -11,25 +12,26 @@ import { MainPage } from "./components/MainPage";
 import { WalletProvider } from "./providers/WalletProvider";
 import { Footer } from "./components/footer/Footer";
 
-const useStyles = createStyles({
-  app: {
-    margin: "0 auto",
-    padding: "0",
-    textAlign: "center",
+const useStyles = createStyles((theme) => ({
+  page: {
     minHeight: "100vh",
-    height: "max-content",
-    width: "95vw",
     display: "flex",
     flexDirection: "column",
-    justifyContent: "space-between",
+    background:
+      theme.colorScheme === "dark"
+        ? "radial-gradient(1200px 600px at 15% -10%, rgba(112,72,232,0.28), transparent 60%), radial-gradient(900px 500px at 90% 0%, rgba(32,201,151,0.16), transparent 55%), #0b0b12"
+        : "radial-gradient(1200px 600px at 15% -10%, rgba(112,72,232,0.16), transparent 60%), radial-gradient(900px 500px at 90% 0%, rgba(32,201,151,0.12), transparent 55%), #fbfaff",
   },
-});
+  main: {
+    flex: 1,
+    paddingBottom: 40,
+  },
+}));
 
 function App() {
   const { classes } = useStyles();
-
   const preferredColorScheme = useColorScheme();
-  const [colorScheme, setColorScheme] = useLocalStorage({
+  const [colorScheme, setColorScheme] = useLocalStorage<ColorScheme>({
     key: "mantine-color-scheme",
     defaultValue: preferredColorScheme,
   });
@@ -43,14 +45,27 @@ function App() {
       toggleColorScheme={toggleColorScheme}
     >
       <MantineProvider
-        theme={{ colorScheme }}
         withGlobalStyles
         withNormalizeCSS
+        theme={{
+          colorScheme,
+          primaryColor: "grape",
+          defaultRadius: "md",
+          fontFamily:
+            "Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
+          headings: {
+            fontFamily:
+              "Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
+            fontWeight: 800,
+          },
+        }}
       >
         <WalletProvider>
-          <div className={classes.app}>
+          <div className={classes.page}>
             <NavBar />
-            <MainPage />
+            <Container size={1120} className={classes.main} pt={40}>
+              <MainPage />
+            </Container>
             <Footer />
           </div>
         </WalletProvider>

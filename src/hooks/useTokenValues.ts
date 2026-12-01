@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { readValue, u32ScVal } from "../utils/contract";
 import { toStringValue } from "../utils/convert";
+import { resolveTokenUri } from "../utils/assets";
 
 export type TokenValuesType = {
   owner: string;
@@ -41,7 +42,9 @@ export function useTokenValues(address?: string): UseTokenValuesType {
           break;
         }
 
-        const uri = toStringValue(await readValue("token_uri", [u32ScVal(id)]));
+        const uri = resolveTokenUri(
+          toStringValue(await readValue("token_uri", [u32ScVal(id)]))
+        );
 
         tokens.push({ owner, uri, id, name: getNameFromUri(uri) });
       }
