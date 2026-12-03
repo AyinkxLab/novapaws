@@ -235,6 +235,8 @@ fn set_admin_replaces_the_admin() {
     client.set_admin(&next);
 
     assert_eq!(client.admin(), next);
+}
+
 #[test]
 #[should_panic]
 fn set_admin_requires_current_admin_auth() {
@@ -249,6 +251,4 @@ fn mint_requires_admin_auth() {
     let (env, client, _admin) = setup();
     env.mock_auths(&[]);
     client.mint(&Address::generate(&env), &10);
-}
-
 }
